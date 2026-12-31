@@ -1,0 +1,8 @@
+id: cargo-download-cache
+title: Cargo download cache
+match: "%USERPROFILE%\\.cargo\\registry\\cache"
+owner: [cargo.exe, rustc.exe]
+reason: rebuildable_cache
+min_age_days: 30
+test: fixtures/cargo-download-cache
+review_by: 2027-12

@@ -1,0 +1,60 @@
+<Application x:Class="Cleaner.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- Windows' own greys, corners and controls. The one colour is the blue of Unhaunt's icon. -->
+      <Color x:Key="SystemAccentColor">#185FB4</Color>
+      <Color x:Key="SystemAccentColorLight1">#3A7BC8</Color>
+      <Color x:Key="SystemAccentColorLight2">#7FB0E8</Color>
+      <Color x:Key="SystemAccentColorLight3">#ADCDF2</Color>
+      <Color x:Key="SystemAccentColorDark1">#185FB4</Color>
+      <Color x:Key="SystemAccentColorDark2">#134C91</Color>
+      <Color x:Key="SystemAccentColorDark3">#0E3A70</Color>
+      <!-- Pages use the width of a laptop screen. Beyond this, lines get too long to read. -->
+      <x:Double x:Key="PageWidth">1400</x:Double>
+      <Style x:Key="Quiet" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+      </Style>
+      <Style x:Key="Soft" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+      </Style>
+      <Style x:Key="Number" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+        <Setter Property="TextAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+      <Style x:Key="Card" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+      </Style>
+      <Style x:Key="LineButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="12,10" />
+      </Style>
+      <Style x:Key="PageTitle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}" />
+      <Style x:Key="Divider" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+      </Style>
+      <!-- The main thing to press on a page. -->
+      <Style x:Key="Big" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="20,6" />
+      </Style>
+      <Style x:Key="Second" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="16,6" />
+      </Style>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

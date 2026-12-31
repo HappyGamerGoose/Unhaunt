@@ -1,0 +1,18 @@
+- path: "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Cache\\sub\\data_1"
+  age_days: 37
+  expect: goes
+- path: "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Cache\\sub\\data_2"
+  age_days: 1
+  expect: stays
+- path: "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Cookies"
+  age_days: 400
+  expect: stays
+- path: "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Default\\History"
+  age_days: 400
+  expect: stays
+- path: "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Login Data"
+  age_days: 400
+  expect: stays
+- path: "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\Default\\Bookmarks"
+  age_days: 400
+  expect: stays

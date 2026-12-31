@@ -1,0 +1,8 @@
+id: steam-web-cache
+title: Steam web cache
+match: "%LOCALAPPDATA%\\Steam\\htmlcache\\Cache"
+owner: [steam.exe, steamwebhelper.exe]
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/steam-web-cache
+review_by: 2027-12

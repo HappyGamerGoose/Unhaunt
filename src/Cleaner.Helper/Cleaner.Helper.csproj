@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The administrator helper. tools/helper.sh builds it as one file, and tools/pack.sh puts it into the installer.
+       One file, because a copy of it alone runs from Program Files. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Unhaunt.Helper</AssemblyName>
+    <RootNamespace>Cleaner.Helper</RootNamespace>
+    <TargetFramework>$(WindowsTfm)</TargetFramework>
+    <SupportedOSPlatformVersion>$(SupportedWindows)</SupportedOSPlatformVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Nothing that a user's environment variables could name gets loaded into it. -->
+    <StartupHookSupport>false</StartupHookSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cleaner.Executor\Cleaner.Executor.csproj" />
+  </ItemGroup>
+</Project>

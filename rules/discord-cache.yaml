@@ -1,0 +1,8 @@
+id: discord-cache
+title: Discord cache
+match: "%APPDATA%\\discord\\Cache"
+owner: [Discord.exe]
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/discord-cache
+review_by: 2027-12

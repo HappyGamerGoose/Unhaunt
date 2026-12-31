@@ -1,0 +1,8 @@
+id: vivaldi-cache
+title: Vivaldi cache
+match: "%LOCALAPPDATA%\\Vivaldi\\User Data\\*\\Cache"
+owner: [vivaldi.exe]
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/vivaldi-cache
+review_by: 2027-12

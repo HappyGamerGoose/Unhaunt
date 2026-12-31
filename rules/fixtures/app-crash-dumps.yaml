@@ -1,0 +1,9 @@
+- path: "%LOCALAPPDATA%\\CrashDumps\\app.exe.1234.dmp"
+  age_days: 60
+  expect: goes
+- path: "%LOCALAPPDATA%\\CrashDumps\\app.exe.2234.dmp"
+  age_days: 1
+  expect: stays
+- path: "%LOCALAPPDATA%\\CrashDumps\\settings.dat"
+  age_days: 400
+  expect: stays

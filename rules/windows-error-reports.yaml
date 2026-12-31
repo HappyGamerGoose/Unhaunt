@@ -1,0 +1,8 @@
+id: windows-error-reports
+title: Windows error reports
+match: "%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportArchive"
+owner: []
+reason: old_diagnostic_file
+min_age_days: 30
+test: fixtures/windows-error-reports
+review_by: 2027-12

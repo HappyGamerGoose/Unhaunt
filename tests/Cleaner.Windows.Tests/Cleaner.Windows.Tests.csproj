@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTfm)</TargetFramework>
+    <SupportedOSPlatformVersion>$(SupportedWindows)</SupportedOSPlatformVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <OutputType>Exe</OutputType>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <IsTestProject>true</IsTestProject>
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <Using Include="Xunit" />
+    <Using Include="Cleaner.Core" />
+    <Using Include="Cleaner.Data" />
+    <Using Include="Cleaner.Engine" />
+    <Using Include="Cleaner.Executor" />
+    <Using Include="Cleaner.Fakes" />
+    <Using Include="Cleaner.Agent" />
+    <Using Include="Cleaner.Windows" />
+    <Using Include="Cleaner.Desk" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cleaner.Fakes\Cleaner.Fakes.csproj" />
+    <ProjectReference Include="..\..\src\Cleaner.Executor\Cleaner.Executor.csproj" />
+    <ProjectReference Include="..\..\src\Cleaner.Desk\Cleaner.Desk.csproj" />
+    <ProjectReference Include="..\..\src\Cleaner.Helper\Cleaner.Helper.csproj" />
+  </ItemGroup>
+</Project>

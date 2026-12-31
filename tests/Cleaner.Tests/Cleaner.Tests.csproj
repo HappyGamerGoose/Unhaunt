@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="FsCheck" />
+    <Using Include="Xunit" />
+    <Using Include="Cleaner.Core" />
+    <Using Include="Cleaner.Fakes" />
+    <Using Include="Cleaner.Engine" />
+    <Using Include="Cleaner.Policy" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cleaner.Fakes\Cleaner.Fakes.csproj" />
+    <ProjectReference Include="..\..\src\Cleaner.Core\Cleaner.Core.csproj" />
+    <ProjectReference Include="..\..\src\Cleaner.Policy\Cleaner.Policy.csproj" />
+    <ProjectReference Include="..\..\src\Cleaner.Engine\Cleaner.Engine.csproj" />
+    <ProjectReference Include="..\..\src\Cleaner.Agent\Cleaner.Agent.csproj" />
+    <ProjectReference Include="..\..\src\Cleaner.Data\Cleaner.Data.csproj" />
+  </ItemGroup>
+</Project>

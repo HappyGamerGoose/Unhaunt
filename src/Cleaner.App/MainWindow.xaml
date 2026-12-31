@@ -1,0 +1,25 @@
+<Window x:Class="Cleaner.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Unhaunt">
+  <Window.SystemBackdrop><MicaBackdrop /></Window.SystemBackdrop>
+  <Grid x:Name="Root" AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop" SizeChanged="OnSize">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <TitleBar x:Name="Bar" Title="Unhaunt" IsPaneToggleButtonVisible="True" PaneToggleRequested="OnPane" />
+    <!-- The menu shows its words where there is room, and only its icons in a small window. -->
+    <NavigationView x:Name="Tabs" Grid.Row="1" PaneDisplayMode="Auto" OpenPaneLength="220" CompactModeThresholdWidth="0" ExpandedModeThresholdWidth="1080" IsPaneToggleButtonVisible="False" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" SelectionChanged="OnTab">
+      <NavigationView.MenuItems>
+        <NavigationViewItem Content="Clean" Tag="clean"><NavigationViewItem.Icon><FontIcon Glyph="&#xEA99;" /></NavigationViewItem.Icon></NavigationViewItem>
+        <NavigationViewItem Content="Apps" Tag="apps"><NavigationViewItem.Icon><FontIcon Glyph="&#xE71D;" /></NavigationViewItem.Icon></NavigationViewItem>
+        <NavigationViewItem Content="History" Tag="history"><NavigationViewItem.Icon><FontIcon Glyph="&#xE81C;" /></NavigationViewItem.Icon></NavigationViewItem>
+      </NavigationView.MenuItems>
+      <NavigationView.FooterMenuItems>
+        <NavigationViewItem Content="Settings" Tag="settings"><NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon></NavigationViewItem>
+      </NavigationView.FooterMenuItems>
+      <ContentPresenter x:Name="Page" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    </NavigationView>
+  </Grid>
+</Window>

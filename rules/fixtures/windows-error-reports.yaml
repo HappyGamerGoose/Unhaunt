@@ -1,0 +1,6 @@
+- path: "%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportArchive\\sub\\data_1"
+  age_days: 60
+  expect: goes
+- path: "%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportArchive\\sub\\data_2"
+  age_days: 1
+  expect: stays

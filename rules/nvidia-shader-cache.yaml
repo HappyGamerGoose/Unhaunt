@@ -1,0 +1,8 @@
+id: nvidia-shader-cache
+title: NVIDIA shader cache
+match: "%LOCALAPPDATA%\\NVIDIA\\DXCache"
+owner: []
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/nvidia-shader-cache
+review_by: 2027-12

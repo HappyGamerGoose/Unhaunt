@@ -1,0 +1,8 @@
+id: brave-cache
+title: Brave cache
+match: "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Cache"
+owner: [brave.exe]
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/brave-cache
+review_by: 2027-12

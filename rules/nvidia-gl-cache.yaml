@@ -1,0 +1,8 @@
+id: nvidia-gl-cache
+title: NVIDIA OpenGL cache
+match: "%LOCALAPPDATA%\\NVIDIA\\GLCache"
+owner: []
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/nvidia-gl-cache
+review_by: 2027-12

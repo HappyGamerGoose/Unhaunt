@@ -1,0 +1,139 @@
+<UserControl x:Class="Cleaner.App.Views.AppsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Cleaner.App">
+  <UserControl.Resources>
+    <!-- One line for each app, with its own picture as Windows shows it. Wider windows give the facts a column each. -->
+    <DataTemplate x:Key="WideRow" x:DataType="local:AppRow">
+      <Grid ColumnSpacing="16" Padding="0,4" AutomationProperties.Name="{x:Bind Name}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="28" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="170" />
+          <ColumnDefinition Width="90" />
+          <ColumnDefinition Width="110" />
+        </Grid.ColumnDefinitions>
+        <Grid Width="28" Height="28" VerticalAlignment="Center">
+          <FontIcon Glyph="&#xECAA;" FontSize="20" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{x:Bind NoIcon, Mode=OneWay}" />
+          <Image Source="{x:Bind Icon, Mode=OneWay}" Width="28" Height="28" />
+        </Grid>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name}" />
+          <TextBlock Text="{x:Bind Maker}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <TextBlock Grid.Column="2" Text="{x:Bind LastUsed}" Style="{StaticResource Soft}" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="3" Text="{x:Bind Size, Mode=OneWay}" Style="{StaticResource Number}" />
+        <Button Grid.Column="4" HorizontalAlignment="Right" Content="Uninstall" Background="Transparent" BorderThickness="0" Tag="{x:Bind}" Click="OnUninstall" IsEnabled="{x:Bind CanUninstall}" AutomationProperties.Name="{x:Bind UninstallName}" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="NarrowRow" x:DataType="local:AppRow">
+      <Grid ColumnSpacing="12" AutomationProperties.Name="{x:Bind Name}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="28" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Grid Width="28" Height="28" VerticalAlignment="Center">
+          <FontIcon Glyph="&#xECAA;" FontSize="20" Foreground="{ThemeResource TextFillColorTertiaryBrush}" Visibility="{x:Bind NoIcon, Mode=OneWay}" />
+          <Image Source="{x:Bind Icon, Mode=OneWay}" Width="28" Height="28" />
+        </Grid>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{x:Bind About}" Style="{StaticResource Quiet}" />
+        </StackPanel>
+        <TextBlock Grid.Column="2" Text="{x:Bind Size, Mode=OneWay}" Style="{StaticResource Number}" />
+        <Button Grid.Column="3" Content="Uninstall" Background="Transparent" BorderThickness="0" Tag="{x:Bind}" Click="OnUninstall" IsEnabled="{x:Bind CanUninstall}" AutomationProperties.Name="{x:Bind UninstallName}" />
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <Grid MaxWidth="{StaticResource PageWidth}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <Grid ColumnSpacing="24">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <TextBlock Text="Apps" Style="{StaticResource PageTitle}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" />
+      <Grid x:Name="Bar" Grid.Column="1" ColumnSpacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition x:Name="SearchColumn" Width="320" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBox x:Name="Search" VerticalAlignment="Center" PlaceholderText="Find an app" AutomationProperties.Name="Find an app" TextChanged="OnSearch" />
+        <ComboBox x:Name="Order" Grid.Column="1" VerticalAlignment="Center" SelectedIndex="0" SelectionChanged="OnOrder" AutomationProperties.Name="Order">
+          <ComboBoxItem Content="By name" />
+          <ComboBoxItem Content="Largest first" />
+          <ComboBoxItem Content="Longest unused first" />
+        </ComboBox>
+        <Button x:Name="Track" Grid.Column="2" VerticalAlignment="Center" Content="Track an install" Click="OnTrack" />
+      </Grid>
+    </Grid>
+    <StackPanel Grid.Row="1">
+      <InfoBar x:Name="Tracking" Margin="0,16,0,0" IsOpen="False" IsClosable="False" Title="Watching an install">
+        <InfoBar.Content>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
+            <Button x:Name="TrackDone" Content="The install is finished" Click="OnTrackDone" />
+            <Button Content="Stop watching" Click="OnTrackStop" />
+          </StackPanel>
+        </InfoBar.Content>
+      </InfoBar>
+      <InfoBar x:Name="Message" Margin="0,16,0,0" IsOpen="False" />
+    </StackPanel>
+    <Border Grid.Row="2" Margin="0,16,0,0" Style="{StaticResource Card}">
+      <Button x:Name="Left" Style="{StaticResource LineButton}" Padding="16,12" CornerRadius="{StaticResource OverlayCornerRadius}" Click="OnLeft">
+        <Grid ColumnSpacing="16">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="LeftTitle" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+            <TextBlock x:Name="LeftAbout" Style="{StaticResource Quiet}" />
+          </StackPanel>
+          <FontIcon Grid.Column="1" Glyph="&#xE76C;" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+        </Grid>
+      </Button>
+    </Border>
+    <Border Grid.Row="3" Margin="0,16,0,0" Style="{StaticResource Card}">
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Border x:Name="Columns" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Padding="16,12">
+          <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="28" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="170" />
+              <ColumnDefinition Width="90" />
+              <ColumnDefinition Width="110" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="Many" Grid.ColumnSpan="2" Style="{StaticResource Quiet}" />
+            <TextBlock Grid.Column="2" Text="Last used" Style="{StaticResource Quiet}" />
+            <TextBlock Grid.Column="3" Text="Size" TextAlignment="Right" Style="{StaticResource Quiet}" />
+          </Grid>
+        </Border>
+        <ListView x:Name="List" Grid.Row="1" SelectionMode="None" Padding="0,4" AutomationProperties.Name="Installed apps">
+          <ListView.ItemContainerStyle>
+            <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+              <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+              <Setter Property="Padding" Value="16,4" />
+            </Style>
+          </ListView.ItemContainerStyle>
+        </ListView>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

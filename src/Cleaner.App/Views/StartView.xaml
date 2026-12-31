@@ -1,0 +1,131 @@
+<UserControl x:Class="Cleaner.App.Views.StartView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:Cleaner.App.Views">
+  <UserControl.Resources>
+    <Style x:Key="Choice" TargetType="RadioButton" BasedOn="{StaticResource DefaultRadioButtonStyle}">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
+      <Setter Property="Padding" Value="12,6,0,0" />
+      <Setter Property="Margin" Value="16,12,16,14" />
+    </Style>
+  </UserControl.Resources>
+  <Grid>
+    <VisualStateManager.VisualStateGroups>
+      <VisualStateGroup>
+        <VisualState>
+          <VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth="820" /></VisualState.StateTriggers>
+        </VisualState>
+        <!-- The smallest window needs the room, so that the button stays in sight. -->
+        <VisualState>
+          <VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth="0" /></VisualState.StateTriggers>
+          <VisualState.Setters>
+            <Setter Target="NoAi.Orientation" Value="Vertical" />
+            <Setter Target="Go.Orientation" Value="Vertical" />
+            <Setter Target="Title.Visibility" Value="Collapsed" />
+            <Setter Target="Drive.Padding" Value="16,6" />
+            <Setter Target="Page.Spacing" Value="8" />
+            <Setter Target="Smart.Margin" Value="12,4,12,6" />
+            <Setter Target="Quick.Margin" Value="12,4,12,6" />
+            <Setter Target="Folder.Margin" Value="12,4,12,6" />
+            <Setter Target="Kinds.RowSpacing" Value="6" />
+            <Setter Target="Go.Margin" Value="0" />
+            <Setter Target="QuickCard.(Grid.Column)" Value="0" />
+            <Setter Target="QuickCard.(Grid.Row)" Value="1" />
+            <Setter Target="FolderCard.(Grid.Column)" Value="0" />
+            <Setter Target="FolderCard.(Grid.Row)" Value="2" />
+            <Setter Target="SmartCard.(Grid.ColumnSpan)" Value="3" />
+            <Setter Target="QuickCard.(Grid.ColumnSpan)" Value="3" />
+            <Setter Target="FolderCard.(Grid.ColumnSpan)" Value="3" />
+            <Setter Target="SmartGlyph.Visibility" Value="Collapsed" />
+            <Setter Target="QuickGlyph.Visibility" Value="Collapsed" />
+            <Setter Target="FolderGlyph.Visibility" Value="Collapsed" />
+          </VisualState.Setters>
+        </VisualState>
+      </VisualStateGroup>
+    </VisualStateManager.VisualStateGroups>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-16,0" Padding="0,0,16,0">
+    <StackPanel x:Name="Page" MaxWidth="{StaticResource PageWidth}" HorizontalAlignment="Stretch" Spacing="12" Padding="0,0,0,8">
+      <TextBlock x:Name="Title" Text="Clean" Style="{StaticResource PageTitle}" Margin="0,0,0,4" AutomationProperties.HeadingLevel="Level1" />
+      <!-- The drive: how much is free, and how full it is. -->
+      <Border x:Name="Drive" Style="{StaticResource Card}" Padding="20,18">
+        <StackPanel Spacing="10">
+          <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="Free" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock x:Name="Total" Grid.Column="1" Style="{StaticResource Soft}" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+            <TextBlock x:Name="Full" Grid.Column="2" Style="{StaticResource Soft}" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+          </Grid>
+          <ProgressBar x:Name="Used" Maximum="1" MinHeight="8" CornerRadius="4" AutomationProperties.Name="Share of the drive in use" />
+          <TextBlock x:Name="Grew" Style="{StaticResource BodyTextBlockStyle}" />
+        </StackPanel>
+      </Border>
+      <Grid x:Name="Kinds" ColumnSpacing="12" RowSpacing="8" AutomationProperties.Name="What to scan">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Border x:Name="SmartCard" Grid.Column="0" Style="{StaticResource Card}">
+          <Grid>
+            <Border x:Name="SmartRing" BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="{ThemeResource OverlayCornerRadius}" Margin="-1" Visibility="Visible" />
+            <RadioButton x:Name="Smart" GroupName="Kind" Style="{StaticResource Choice}" IsChecked="True" Checked="OnKind" AutomationProperties.Name="Smart">
+              <StackPanel Spacing="4">
+                <FontIcon x:Name="SmartGlyph" Glyph="&#xE721;" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,6" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="Smart" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="Caches, leftovers, registry, Windows files and large items. AI goes through your folders" Style="{StaticResource Quiet}" />
+              </StackPanel>
+            </RadioButton>
+          </Grid>
+        </Border>
+        <Border x:Name="QuickCard" Grid.Column="1" Style="{StaticResource Card}">
+          <Grid>
+            <Border x:Name="QuickRing" BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="{ThemeResource OverlayCornerRadius}" Margin="-1" Visibility="Collapsed" />
+            <RadioButton x:Name="Quick" GroupName="Kind" Style="{StaticResource Choice}" Checked="OnKind" AutomationProperties.Name="Quick">
+              <StackPanel Spacing="4">
+                <FontIcon x:Name="QuickGlyph" Glyph="&#xE945;" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,6" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="Quick" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="Caches, temp files and old installers, without AI" Style="{StaticResource Quiet}" />
+              </StackPanel>
+            </RadioButton>
+          </Grid>
+        </Border>
+        <Border x:Name="FolderCard" Grid.Column="2" Style="{StaticResource Card}">
+          <Grid>
+            <Border x:Name="FolderRing" BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}" CornerRadius="{ThemeResource OverlayCornerRadius}" Margin="-1" Visibility="Collapsed" />
+            <RadioButton x:Name="Folder" GroupName="Kind" Style="{StaticResource Choice}" Checked="OnKind" AutomationProperties.Name="A folder">
+              <StackPanel Spacing="4">
+                <FontIcon x:Name="FolderGlyph" Glyph="&#xE8B7;" FontSize="20" HorizontalAlignment="Left" Margin="0,0,0,6" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="A folder" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="Any folder you pick, with AI. You can also drop one on this window" Style="{StaticResource Quiet}" />
+              </StackPanel>
+            </RadioButton>
+          </Grid>
+        </Border>
+      </Grid>
+      <StackPanel x:Name="Go" Orientation="Horizontal" Spacing="16" Margin="0,4,0,0">
+        <Button x:Name="ScanButton" Content="Scan my PC" Style="{StaticResource Big}" MinWidth="180" MinHeight="40" Click="OnScan" />
+        <StackPanel x:Name="NoAi" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <TextBlock x:Name="About" Style="{StaticResource Soft}" VerticalAlignment="Center" />
+          <HyperlinkButton x:Name="ConnectButton" Click="OnConnect" />
+        </StackPanel>
+      </StackPanel>
+      <!-- What earlier cleans have done. A new user has none, and sees nothing here. -->
+      <Border x:Name="Past" Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="Collapsed">
+        <views:Facts x:Name="SoFar" />
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -1,0 +1,8 @@
+id: nuget-http-cache
+title: NuGet download cache
+match: "%LOCALAPPDATA%\\NuGet\\v3-cache"
+owner: [dotnet.exe, devenv.exe, nuget.exe]
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/nuget-http-cache
+review_by: 2027-12

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cleaner.Core\Cleaner.Core.csproj" />
+    <ProjectReference Include="..\Cleaner.Policy\Cleaner.Policy.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Packs\rules.json" LogicalName="rules.json" />
+    <EmbeddedResource Include="Packs\rules.pub" LogicalName="rules.pub" />
+  </ItemGroup>
+</Project>

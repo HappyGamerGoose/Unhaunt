@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Everything the window does, without the window, so that tests can press the same buttons. -->
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTfm)</TargetFramework>
+    <SupportedOSPlatformVersion>$(SupportedWindows)</SupportedOSPlatformVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cleaner.Executor\Cleaner.Executor.csproj" />
+    <ProjectReference Include="..\Cleaner.Agent\Cleaner.Agent.csproj" />
+    <PackageReference Include="Velopack" />
+  </ItemGroup>
+</Project>

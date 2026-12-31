@@ -1,0 +1,15 @@
+- path: "%TEMP%\\sub\\data_1"
+  age_days: 37
+  expect: goes
+- path: "%TEMP%\\sub\\data_2"
+  age_days: 1
+  expect: stays
+- path: "%TEMP%\\mail\\invoice.pdf"
+  age_days: 60
+  expect: stays
+- path: "%TEMP%\\holiday.jpg"
+  age_days: 60
+  expect: stays
+- path: "%TEMP%\\app.sqlite"
+  age_days: 60
+  expect: stays

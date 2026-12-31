@@ -1,0 +1,18 @@
+- path: "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\Code Cache\\sub\\data_1"
+  age_days: 37
+  expect: goes
+- path: "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\Code Cache\\sub\\data_2"
+  age_days: 1
+  expect: stays
+- path: "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\Cookies"
+  age_days: 400
+  expect: stays
+- path: "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\History"
+  age_days: 400
+  expect: stays
+- path: "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\Login Data"
+  age_days: 400
+  expect: stays
+- path: "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\Default\\Bookmarks"
+  age_days: 400
+  expect: stays

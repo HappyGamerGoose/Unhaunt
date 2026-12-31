@@ -1,0 +1,8 @@
+id: edge-cache
+title: Edge cache
+match: "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Cache"
+owner: [msedge.exe]
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/edge-cache
+review_by: 2027-12

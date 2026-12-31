@@ -1,0 +1,9 @@
+bin/
+obj/
+artifacts/
+.tools/
+.vs/
+*.user
+.claude/settings.local.json
+TestResults/
+/Unhaunt blueprint.pdf

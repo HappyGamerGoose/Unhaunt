@@ -1,0 +1,6 @@
+- path: "%LOCALAPPDATA%\\go-build\\sub\\data_1"
+  age_days: 37
+  expect: goes
+- path: "%LOCALAPPDATA%\\go-build\\sub\\data_2"
+  age_days: 1
+  expect: stays

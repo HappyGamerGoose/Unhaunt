@@ -1,0 +1,8 @@
+id: go-build-cache
+title: Go build cache
+match: "%LOCALAPPDATA%\\go-build"
+owner: [go.exe]
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/go-build-cache
+review_by: 2027-12

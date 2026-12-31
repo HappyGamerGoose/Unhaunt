@@ -1,0 +1,8 @@
+id: yarn-cache
+title: Yarn cache
+match: "%LOCALAPPDATA%\\Yarn\\Cache"
+owner: [node.exe, yarn.exe]
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/yarn-cache
+review_by: 2027-12

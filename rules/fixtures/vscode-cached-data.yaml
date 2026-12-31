@@ -1,0 +1,6 @@
+- path: "%APPDATA%\\Code\\CachedData\\sub\\data_1"
+  age_days: 60
+  expect: goes
+- path: "%APPDATA%\\Code\\CachedData\\sub\\data_2"
+  age_days: 1
+  expect: stays

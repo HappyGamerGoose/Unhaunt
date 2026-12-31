@@ -1,0 +1,9 @@
+id: explorer-thumbnails
+title: Explorer thumbnails
+match: "%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer"
+files: "thumbcache_*.db"
+owner: []
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/explorer-thumbnails
+review_by: 2027-12

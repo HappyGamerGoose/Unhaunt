@@ -1,0 +1,9 @@
+id: app-crash-dumps
+title: App crash dumps
+match: "%LOCALAPPDATA%\\CrashDumps"
+files: "*.dmp"
+owner: []
+reason: old_diagnostic_file
+min_age_days: 30
+test: fixtures/app-crash-dumps
+review_by: 2027-12

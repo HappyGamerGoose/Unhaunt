@@ -1,0 +1,8 @@
+id: chrome-cache
+title: Chrome cache
+match: "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Cache"
+owner: [chrome.exe]
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/chrome-cache
+review_by: 2027-12

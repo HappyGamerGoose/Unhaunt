@@ -1,0 +1,60 @@
+<UserControl x:Class="Cleaner.App.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:kit="using:CommunityToolkit.WinUI.Controls">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-16,0" Padding="0,0,16,0">
+    <StackPanel Spacing="8" MaxWidth="{StaticResource PageWidth}" Padding="0,0,0,24">
+      <TextBlock Text="Settings" Style="{StaticResource PageTitle}" Margin="0,0,0,12" AutomationProperties.HeadingLevel="Level1" />
+      <InfoBar x:Name="Message" IsOpen="False" />
+      <TextBlock Text="Cleaning" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,0" AutomationProperties.HeadingLevel="Level2" />
+      <kit:SettingsCard x:Name="AutoCard" Header="Autopilot">
+        <kit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE945;" /></kit:SettingsCard.HeaderIcon>
+        <ToggleSwitch x:Name="Auto" Toggled="OnAuto" AutomationProperties.Name="Autopilot" />
+      </kit:SettingsCard>
+      <kit:SettingsExpander x:Name="NeverPart" Header="Folders to never touch" Description="No scan, no AI and no autopilot goes there">
+        <kit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE72E;" /></kit:SettingsExpander.HeaderIcon>
+        <Button Content="Add a folder" Click="OnAddFolder" />
+      </kit:SettingsExpander>
+      <TextBlock Text="AI" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,20,0,0" AutomationProperties.HeadingLevel="Level2" />
+      <kit:SettingsExpander x:Name="ModelPart" Header="AI model" Description="Goes through the names and sizes of your folders in a Smart scan, and answers the ask bar">
+        <kit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE99A;" /></kit:SettingsExpander.HeaderIcon>
+        <TextBlock x:Name="ModelState" VerticalAlignment="Center" />
+        <kit:SettingsExpander.Items>
+          <kit:SettingsCard Header="Address" Description="Any OpenAI-style address, on this PC or elsewhere">
+            <TextBox x:Name="Address" Width="{x:Bind Field, Mode=OneWay}" PlaceholderText="http://localhost:11434/v1" AutomationProperties.Name="Address of the model" LostFocus="OnAddress" />
+          </kit:SettingsCard>
+          <kit:SettingsCard Header="API key" Description="Kept in Windows Credential Manager">
+            <PasswordBox x:Name="Key" Width="{x:Bind Field, Mode=OneWay}" PlaceholderText="Not needed for most local models" AutomationProperties.Name="API key" />
+          </kit:SettingsCard>
+          <kit:SettingsCard Header="Model name">
+            <TextBox x:Name="ModelName" Width="{x:Bind Field, Mode=OneWay}" AutomationProperties.Name="Model name" />
+          </kit:SettingsCard>
+          <kit:SettingsCard Header="Let it read text files" Description="Up to 500 characters of a file, also when the model is not on this PC">
+            <ToggleSwitch x:Name="SendText" Toggled="OnSendText" AutomationProperties.Name="Let the model read text files" />
+          </kit:SettingsCard>
+          <kit:SettingsCard x:Name="UsedCard" Header="Tokens used">
+            <Button Content="See what is sent" Click="OnSent" />
+          </kit:SettingsCard>
+          <kit:SettingsCard Header="Test the connection" Description="Saves these fields, then checks what this model may do">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Disconnect" Click="OnDisconnect" />
+              <Button x:Name="TestButton" Content="Save and test" Style="{StaticResource AccentButtonStyle}" Click="OnTest" />
+            </StackPanel>
+          </kit:SettingsCard>
+        </kit:SettingsExpander.Items>
+      </kit:SettingsExpander>
+      <TextBlock Text="Unhaunt" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,20,0,0" AutomationProperties.HeadingLevel="Level2" />
+      <kit:SettingsCard x:Name="UpdateCard" Header="Updates">
+        <kit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE895;" /></kit:SettingsCard.HeaderIcon>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="CheckButton" Content="Check now" Click="OnCheck" />
+          <ToggleSwitch x:Name="Updates" Toggled="OnUpdates" OnContent="Check now and then" OffContent="Never check" AutomationProperties.Name="Check for updates" />
+        </StackPanel>
+      </kit:SettingsCard>
+      <kit:SettingsCard Header="Uninstall Unhaunt" Description="Takes its settings, history and backups along. The Recycle Bin stays as it is">
+        <kit:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE74D;" /></kit:SettingsCard.HeaderIcon>
+        <Button x:Name="UninstallButton" Content="Uninstall" Click="OnUninstall" />
+      </kit:SettingsCard>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

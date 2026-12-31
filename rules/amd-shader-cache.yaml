@@ -1,0 +1,8 @@
+id: amd-shader-cache
+title: AMD shader cache
+match: "%LOCALAPPDATA%\\AMD\\DxCache"
+owner: []
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/amd-shader-cache
+review_by: 2027-12

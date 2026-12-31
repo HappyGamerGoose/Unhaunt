@@ -1,0 +1,8 @@
+id: edge-code-cache
+title: Edge code cache
+match: "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Code Cache"
+owner: [msedge.exe]
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/edge-code-cache
+review_by: 2027-12

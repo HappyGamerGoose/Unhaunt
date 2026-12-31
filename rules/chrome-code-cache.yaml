@@ -1,0 +1,8 @@
+id: chrome-code-cache
+title: Chrome code cache
+match: "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Code Cache"
+owner: [chrome.exe]
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/chrome-code-cache
+review_by: 2027-12

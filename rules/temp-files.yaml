@@ -1,0 +1,9 @@
+id: temp-files
+title: Temp files
+match: "%TEMP%"
+owner: []
+reason: rebuildable_cache
+min_age_days: 7
+keep_personal: true   # people open mail attachments from here
+test: fixtures/temp-files
+review_by: 2027-12

@@ -1,0 +1,8 @@
+id: firefox-cache
+title: Firefox cache
+match: "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\cache2"
+owner: [firefox.exe]
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/firefox-cache
+review_by: 2027-12

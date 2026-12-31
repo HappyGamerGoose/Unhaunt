@@ -1,0 +1,6 @@
+- path: "%LOCALAPPDATA%\\D3DSCache\\sub\\data_1"
+  age_days: 37
+  expect: goes
+- path: "%LOCALAPPDATA%\\D3DSCache\\sub\\data_2"
+  age_days: 1
+  expect: stays

@@ -1,0 +1,8 @@
+id: windows-web-cache
+title: Windows web cache
+match: "%LOCALAPPDATA%\\Microsoft\\Windows\\INetCache\\IE"
+owner: []
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/windows-web-cache
+review_by: 2027-12

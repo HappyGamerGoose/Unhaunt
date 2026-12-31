@@ -1,0 +1,8 @@
+id: npm-cache
+title: npm cache
+match: "%LOCALAPPDATA%\\npm-cache\\_cacache"
+owner: [node.exe, npm.exe]
+reason: rebuildable_cache
+min_age_days: 7
+test: fixtures/npm-cache
+review_by: 2027-12

@@ -1,0 +1,9 @@
+- path: "%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer\\thumbcache_256.db"
+  age_days: 37
+  expect: goes
+- path: "%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer\\thumbcache_96.db"
+  age_days: 1
+  expect: stays
+- path: "%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer\\settings.dat"
+  age_days: 400
+  expect: stays
