@@ -43,7 +43,7 @@ public static partial class Caller
         if (f.OtherEnd is null || f.AppPath is null || f.AppStarted is null) return "Nobody knows who started the helper";
         if (f.AppStarted > f.Started) return "The program that started the helper is gone, and another one has its place";
         if (!f.RunsThatFile || !Path.GetFileName(f.AppPath).Equals(App, StringComparison.OrdinalIgnoreCase)) return "The helper was not started by Unhaunt";
-        // Both are unsigned today. If one of them ever is signed, the other must be too, and by the same maker.
+        // Only a signature that Windows trusts counts as one. If one of them has it, the other must too, and by the same maker.
         if (f.AppSigner != f.Signer) return "The program that started the helper is not signed by the same maker";
         // Another account has another Recycle Bin, another registry and other apps.
         return f.AppUser != f.User ? "The administrator account is not the account that scanned" : null;

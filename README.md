@@ -66,7 +66,8 @@ Download **Unhaunt-1.1-Setup.exe** from the [latest release](https://github.com/
 and run it. It installs for your account only, in `%LOCALAPPDATA%\HappyGamerGoose.Unhaunt`, and needs no administrator rights.
 
 - You need Windows 11 on an x64 PC.
-- The installer is **not signed**, so Windows SmartScreen warns about it. To go on, choose **More info**, then **Run anyway**.
+- The installer is signed by HappyGamerGoose, with a certificate of its own that no authority stands behind. Windows therefore
+  cannot verify the name, and SmartScreen still warns about it. To go on, choose **More info**, then **Run anyway**.
 - Unhaunt is new, and was built and tried on one PC. Read the plan before you press Clean, and keep a backup of what
   matters to you.
 
