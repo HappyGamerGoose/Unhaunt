@@ -52,7 +52,7 @@ public sealed class Session : IDisposable
         catch { _lock.Dispose(); throw; }
         Traces = traces ?? new RealTraces(home.IsTest);
         Hands = hands ?? new RealHands(home.Guard, (RealFiles)World.Files);
-        Cleaning = new Cleaning(Store, Hands, home.Guard, Fresh, home.Backups, () => { var (helper, why) = HelperClient.Start(Environment.ProcessPath!); return (helper, why); }, Mine);
+        Cleaning = new Cleaning(Store, Hands, home.Guard, () => Fresh(wait: false), home.Backups, () => { var (helper, why) = HelperClient.Start(Environment.ProcessPath!); return (helper, why); }, Mine);
         Settings = Store.Get<Settings>("settings") ?? new Settings();
         Model = new ModelDesk(this);
         Installs = new TrackedInstalls(this);
@@ -69,7 +69,8 @@ public sealed class Session : IDisposable
     /// <summary>Folders the user named, and everything they or the model with their word decided to keep.</summary>
     private IEnumerable<string> NeverTouch => Settings.NeverTouch.Concat(Store.Keeps().Select(k => k.Place).Where(p => WinPath.Normalize(p) is not null));
 
-    public ScanContext Fresh() => new(World, _rules, NeverTouch, Store, Removed());
+    public ScanContext Fresh() => Fresh(true);
+    private ScanContext Fresh(bool wait) => new(World, _rules, NeverTouch, Store, Removed(), wait);
     private HashSet<string> Removed() { lock (_removed) return new(_removed, StringComparer.OrdinalIgnoreCase); }
 
     public SystemState State() => World.System.State();
@@ -100,8 +101,7 @@ public sealed class Session : IDisposable
     /// <summary>A scan that leaves the plan in the window alone.</summary>
     public LookResult LookQuietly(ScanKind kind, string? folder = null, Action<ScanProgress>? progress = null, Action<PlanLine>? found = null, CancellationToken stop = default)
     {
-        progress?.Invoke(new ScanProgress("Listing what is installed", 0, 0));
-        var context = Fresh();
+        var context = Fresh(wait: false); // caches need no list of apps, so nobody waits for one
         var items = new ItemStore();
         var mine = Mine();
         var result = new Scanner(context, new Gatherer(context), items, progress, found is null ? null : l => { if (mine(l) is { } line) found(line); }).Run(kind, folder, stop);

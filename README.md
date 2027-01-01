@@ -62,7 +62,7 @@ Being talked into something by a file name changes nothing: the check still fail
 
 ## Install
 
-Download **Unhaunt-1.1-Setup.exe** from the [latest release](https://github.com/HappyGamerGoose/Unhaunt/releases/latest)
+Download **Unhaunt-1.2-Setup.exe** from the [latest release](https://github.com/HappyGamerGoose/Unhaunt/releases/latest)
 and run it. It installs for your account only, in `%LOCALAPPDATA%\HappyGamerGoose.Unhaunt`, and needs no administrator rights.
 
 - You need Windows 11 on an x64 PC.

@@ -99,10 +99,15 @@ public sealed unsafe partial class RealSystem
 
     private static List<InstalledApp> StoreApps()
     {
-        var list = new List<InstalledApp>();
-        foreach (var p in new global::Windows.Management.Deployment.PackageManager().FindPackagesForUser(""))
+        // Windows looks up every name in the package's own files, one after the other. Asked side by side, it answers much sooner.
+        var packages = new global::Windows.Management.Deployment.PackageManager().FindPackagesForUser("").ToList();
+        var list = InParallel.Map(packages, One, atLeast: 2).SelectMany(apps => apps).ToList();
+        return list.Count > 0 ? list : throw new InvalidOperationException("No Store apps at all is not believable");
+
+        static List<InstalledApp> One(global::Windows.ApplicationModel.Package p)
         {
-            if (p.IsResourcePackage) continue;
+            var list = new List<InstalledApp>();
+            if (p.IsResourcePackage) return list;
             string? Try(Func<string?> f) { try { return f(); } catch (Exception) { return null; } }
             var name = Try(() => p.DisplayName);
             var id = p.Id;
@@ -114,8 +119,8 @@ public sealed unsafe partial class RealSystem
             });
             // Its technical name often matches a folder better than its display name does.
             if (name is not null && id.Name.Split('.') is { Length: > 1 } parts) list.Add(list[^1] with { Name = parts[^1], Hidden = true });
+            return list;
         }
-        return list.Count > 0 ? list : throw new InvalidOperationException("No Store apps at all is not believable");
     }
 
     /// <summary>What winget installs shows up in Windows' own list. Only its portable packages have a place of their own.</summary>

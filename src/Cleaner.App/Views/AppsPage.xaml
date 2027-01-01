@@ -80,7 +80,7 @@
       </Grid>
     </Grid>
     <StackPanel Grid.Row="1">
-      <InfoBar x:Name="Tracking" Margin="0,16,0,0" IsOpen="False" IsClosable="False" Title="Watching an install">
+      <InfoBar x:Name="Tracking" Margin="0,16,0,0" IsOpen="False" Visibility="{x:Bind Tracking.IsOpen, Mode=OneWay}" IsClosable="False" Title="Watching an install">
         <InfoBar.Content>
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
             <Button x:Name="TrackDone" Content="The install is finished" Click="OnTrackDone" />
@@ -88,7 +88,7 @@
           </StackPanel>
         </InfoBar.Content>
       </InfoBar>
-      <InfoBar x:Name="Message" Margin="0,16,0,0" IsOpen="False" />
+      <InfoBar x:Name="Message" Margin="0,16,0,0" IsOpen="False" Visibility="{x:Bind Message.IsOpen, Mode=OneWay}" />
     </StackPanel>
     <Border Grid.Row="2" Margin="0,16,0,0" Style="{StaticResource Card}">
       <Button x:Name="Left" Style="{StaticResource LineButton}" Padding="16,12" CornerRadius="{StaticResource OverlayCornerRadius}" Click="OnLeft">

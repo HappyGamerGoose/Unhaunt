@@ -54,7 +54,7 @@
         <TextBlock x:Name="Split" Style="{StaticResource Soft}" />
         <TextBlock x:Name="Answer" Style="{StaticResource Soft}" IsTextSelectionEnabled="True" />
       </StackPanel>
-      <Grid x:Name="Buttons" Grid.Column="1" ColumnSpacing="8" VerticalAlignment="Center">
+      <Grid x:Name="Buttons" Grid.Column="1" ColumnSpacing="8" VerticalAlignment="Top" Margin="0,2,0,0">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="*" />

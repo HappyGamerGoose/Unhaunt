@@ -605,24 +605,24 @@ public class DeskTests
     [Fact]
     public void Windows_list_of_apps_shows_two_version_numbers()
     {
-        Assert.Equal("1.1", InstallHooks.Version);
+        Assert.Equal("1.2", InstallHooks.Version);
         using var t = new TestArea();
         var key = RegPath.SubPath(t.Key) + @"\entry";
         const string root = @"C:\Users\ann\AppData\Local\HappyGamerGoose.Unhaunt";
         // Without an entry it makes none.
-        Assert.False(RealTraces.ShowVersion(key, root, "1.1"));
+        Assert.False(RealTraces.ShowVersion(key, root, "1.2"));
         using (var none = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(key)) Assert.Null(none);
 
         using var entry = t.Registry("entry");
         entry.SetValue("DisplayName", "Unhaunt");
         entry.SetValue("InstallLocation", root);
-        Assert.False(RealTraces.ShowVersion(key, root, "1.1")); // no version, nothing to correct
-        entry.SetValue("DisplayVersion", "1.1.0");
-        Assert.False(RealTraces.ShowVersion(key, root + " copy", "1.1")); // the entry of another folder
-        Assert.Equal("1.1.0", entry.GetValue("DisplayVersion"));
-        Assert.True(RealTraces.ShowVersion(key, root.ToUpperInvariant() + @"\", "1.1"));
-        Assert.Equal("1.1", entry.GetValue("DisplayVersion"));
-        Assert.False(RealTraces.ShowVersion(key, root, "1.1")); // right already
+        Assert.False(RealTraces.ShowVersion(key, root, "1.2")); // no version, nothing to correct
+        entry.SetValue("DisplayVersion", "1.2.0");
+        Assert.False(RealTraces.ShowVersion(key, root + " copy", "1.2")); // the entry of another folder
+        Assert.Equal("1.2.0", entry.GetValue("DisplayVersion"));
+        Assert.True(RealTraces.ShowVersion(key, root.ToUpperInvariant() + @"\", "1.2"));
+        Assert.Equal("1.2", entry.GetValue("DisplayVersion"));
+        Assert.False(RealTraces.ShowVersion(key, root, "1.2")); // right already
         Assert.Equal(["DisplayName", "DisplayVersion", "InstallLocation"], entry.GetValueNames().Order(StringComparer.Ordinal));
         // Not being allowed to is no reason for the app not to start.
         InstallHooks.ShowVersion(new NoTraces { Fail = true }, root);

@@ -232,15 +232,19 @@ public sealed unsafe class RealFiles(Func<string, bool> isFixedDrive) : IFiles
     public bool OnlyAdmins(string path)
     {
         if (Stat(path) is not { } top) return false;
-        var stack = new Stack<FileEntry>([top]);
-        while (stack.TryPop(out var e))
+        var found = false;
+        // Level by level, so that many are asked at once. One file with rights of its own is enough: Windows then refuses the whole folder.
+        for (IReadOnlyList<FileEntry> level = [top]; level.Count > 0 && !found;)
+            level = [.. InParallel.Map(level, Inside).SelectMany(inside => inside)];
+        return found;
+
+        IReadOnlyList<FileEntry> Inside(FileEntry e)
         {
-            // One file with rights of its own is enough: Windows then refuses the whole folder.
+            if (Volatile.Read(ref found)) return [];
             using (var h = OpenAsItself(e.Path, 0x10000 /* DELETE */))
-                if (h.IsInvalid && (WIN32_ERROR)Marshal.GetLastPInvokeError() == WIN32_ERROR.ERROR_ACCESS_DENIED) return true;
-            if (e is { IsFolder: true, IsLink: false }) foreach (var c in List(e.Path) ?? []) stack.Push(c);
+                if (h.IsInvalid && (WIN32_ERROR)Marshal.GetLastPInvokeError() == WIN32_ERROR.ERROR_ACCESS_DENIED) { Volatile.Write(ref found, true); return []; }
+            return e is { IsFolder: true, IsLink: false } ? List(e.Path) ?? [] : [];
         }
-        return false;
     }
 
     public IReadOnlyList<string> OtherNames(string path)

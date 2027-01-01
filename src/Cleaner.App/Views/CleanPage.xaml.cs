@@ -30,7 +30,6 @@ public sealed partial class CleanPage : UserControl, IShown
         _plan.LookFurther += LookFurther;
         _plan.StopAgent += () => _agentStop?.Cancel();
         _result.Done += ShowStart;
-        Updates.Visibility = Shell.Show(S.Settings.CheckUpdates is null);
         _plan.Agent(null);
         if (S.Interrupted.Count > 0)
             Tell("The last clean was interrupted", $"{Words.Count(S.Interrupted.Count, "step was", "steps were")} checked against the disk. Nothing was deleted afterwards. History shows each one.", InfoBarSeverity.Warning);
@@ -42,7 +41,13 @@ public sealed partial class CleanPage : UserControl, IShown
     public void Shown() { if (ReferenceEquals(View.Content, _start)) _start.Refresh(); else if (ReferenceEquals(View.Content, _plan)) _plan.Refresh(); }
 
     /// <summary>Leaving the plan also ends the AI's work on it: nobody could see any more what it finds.</summary>
-    public void ShowStart() { _agentStop?.Cancel(); View.Content = _start; _start.Refresh(); }
+    public void ShowStart() { _agentStop?.Cancel(); Open(_start); _start.Refresh(); }
+
+    private void Open(UserControl view)
+    {
+        View.Content = view;
+        Updates.Visibility = Shell.Show(ReferenceEquals(view, _start) && S.Settings.CheckUpdates is null);
+    }
 
     public void Tell(string title, string text, InfoBarSeverity severity = InfoBarSeverity.Informational, string? action = null, Action? run = null)
     {
@@ -67,7 +72,7 @@ public sealed partial class CleanPage : UserControl, IShown
         _agent = null;
         Message.IsOpen = false;
         AskReady(false);
-        View.Content = _busy;
+        Open(_busy);
         var stop = _busy.Begin("Scanning");
         long bytes = 0;
         try
@@ -86,7 +91,7 @@ public sealed partial class CleanPage : UserControl, IShown
     {
         if (r.DriveFailing) { ShowStart(); Tell("Back up your files now", "Windows expects this drive to fail. Unhaunt will not clean it.", InfoBarSeverity.Error); return false; }
         _plan.Load(new PlanModel(r.Lines, S.World.System), r.Notes, r.ForModel, S.Grew);
-        View.Content = _plan;
+        Open(_plan);
         return true;
     }
 
@@ -107,14 +112,14 @@ public sealed partial class CleanPage : UserControl, IShown
         _working = _cleaning = true;
         AskReady(false);
         await StopAgent();
-        View.Content = _busy;
+        Open(_busy);
         var stop = _busy.Begin("Cleaning");
         if (_afterClean is not null) _busy.Stop(); // the window was closed while the AI was still being stopped
         try
         {
             var report = await Task.Run(() => clean(stop));
             _result.Load(report);
-            View.Content = _result;
+            Open(_result);
         }
         catch (Exception x)
         {
@@ -228,7 +233,7 @@ public sealed partial class CleanPage : UserControl, IShown
             if (!await ScanNow(ScanKind.Smart, null)) return;
         }
         else await StopAgent();
-        View.Content = _plan;
+        Open(_plan);
         _plan.Refresh();
         _plan.Say($"You asked: {words}");
         await Work(() => S.Model.Ask(words, Step, Found), words);

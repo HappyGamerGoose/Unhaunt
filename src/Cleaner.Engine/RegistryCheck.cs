@@ -14,8 +14,9 @@ public sealed class RegistryCheck(IRegistry registry, CommandTarget targets)
     private const string Current = @"\Software\Microsoft\Windows\CurrentVersion\";
     private static readonly string[] Views = ["HKCU", "HKLM", "HKLM32"];
 
-    public IEnumerable<RegistryLink> All()
+    public IReadOnlyList<RegistryLink> All()
     {
+        var all = new List<string>();
         foreach (var view in Views)
         {
             string[] parents = [view + Current + "Uninstall", view + Current + "App Paths", view + @"\Software\Classes\*\shell",
@@ -23,12 +24,10 @@ public sealed class RegistryCheck(IRegistry registry, CommandTarget targets)
             foreach (var parent in parents)
             {
                 if (registry.Open(parent) is not { IsLink: false } key) continue;
-                foreach (var child in key.SubKeys)
-                {
-                    if (Check(parent + "\\" + child) is { } link) yield return link;
-                }
+                all.AddRange(key.SubKeys.Select(child => parent + "\\" + child));
             }
         }
+        return [.. InParallel.Map(all, Check).OfType<RegistryLink>()];
     }
 
     public RegistryLink? Check(string key)

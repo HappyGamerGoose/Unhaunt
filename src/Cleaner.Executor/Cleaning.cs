@@ -31,7 +31,7 @@ public sealed class Cleaning(Store store, IHands hands, ChangeGuard guard, Func<
     private IHelper? _helper;
     private string? _noHelper;
 
-    private const int Chunk = 200;
+    private const int Chunk = 400;
     private readonly Lock _one = new();
 
     /// <summary>In a preview, only lines inside the test area may really run.</summary>
@@ -208,7 +208,7 @@ public sealed class Cleaning(Store store, IHands hands, ChangeGuard guard, Func<
 
         var seen = item.Members.Count > 0 ? item.Members : files.Stat(item.Path) is { } e ? [e] : [];
         var seals = new string?[seen.Count];
-        Parallel.For(0, seen.Count, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = stop }, i => seals[i] = Seal.Of(files, seen[i].Path, stop));
+        Parallel.For(0, seen.Count, new ParallelOptions { MaxDegreeOfParallelism = InParallel.Workers, CancellationToken = stop }, i => seals[i] = Seal.Of(files, seen[i].Path, stop));
 
         var (id, pieces) = store.Intend(entry, [.. seen.Select((f, i) => new Piece(0, f.Path, null, f.IsFolder ? item.Size : f.Size, seals[i], ActionState.Intended, null, f.IsFolder))]);
         store.SetState(id, ActionState.Doing);
@@ -621,7 +621,7 @@ public sealed class Cleaning(Store store, IHands hands, ChangeGuard guard, Func<
     {
         foreach (var group in store.InBin().GroupBy(x => x.Action))
         {
-            var gone = group.Select(x => x.Piece).Where(p => files.Exists(p.BinPath!) == Presence.Missing).ToList();
+            var gone = InBin(group.Select(x => x.Piece), files, Presence.Missing);
             if (gone.Count == 0 || store.Action(group.Key) is not { } a) continue;
             bool Back(Piece p) => files.Stat(p.Path) is { } now && now.IsFolder == p.IsFolder && now.CreatedUtc < a.Changed;
             // An undo by the helper may have been cut short before the access rights were back. Undo finishes that.
@@ -634,13 +634,20 @@ public sealed class Cleaning(Store store, IHands hands, ChangeGuard guard, Func<
         }
     }
 
+    private static List<Piece> InBin(IEnumerable<Piece> pieces, IFiles files, Presence wanted)
+    {
+        var all = pieces.ToList();
+        var there = InParallel.Map(all, p => files.Exists(p.BinPath!));
+        return [.. all.Where((_, i) => there[i] == wanted)];
+    }
+
     /// <summary>How much of the bin is this app's own.</summary>
     public (int Items, long Bytes) Waiting(IFiles files)
     {
         // While a clean or an undo is under way, its notes are not finished. The next look catches up.
         if (_one.TryEnter()) try { Notice(files); } finally { _one.Exit(); }
-        var there = store.InBin().Where(x => files.Exists(x.Piece.BinPath!) == Presence.Found).ToList();
-        return (there.Count, there.Sum(x => x.Piece.Size));
+        var there = InBin(store.InBin().Select(x => x.Piece), files, Presence.Found);
+        return (there.Count, there.Sum(p => p.Size));
     }
 
     /// <summary>Empties only what this app put in the bin. The interface asks for a yes first.</summary>
@@ -659,23 +666,30 @@ public sealed class Cleaning(Store store, IHands hands, ChangeGuard guard, Func<
                     // Folders that came from an administrator's place still refuse the user, even in the user's own bin.
                     var receipt = UndoInfo.From(store.Action(group.Key)?.Undo)?.Receipt;
                     var refused = new List<(Piece Piece, string? Why)>();
-                    void Gone(Piece p) { items++; bytes += p.Size; store.SetPieces([p with { State = ActionState.Emptied, BinPath = null }]); }
-                    foreach (var (_, p) in group)
+                    void Gone(IReadOnlyList<Piece> gone) { items += gone.Count; bytes += gone.Sum(p => p.Size); if (gone.Count > 0) store.SetPieces([.. gone.Select(p => p with { State = ActionState.Emptied, BinPath = null })]); }
+                    // Null: it was not touched, because it is gone already or the owner pressed Stop.
+                    HandResult? Purge(Piece p)
+                    {
+                        if (stop.IsCancellationRequested || files.Exists(p.BinPath!) == Presence.Missing) return null;
+                        try { return hands.Purge(p.BinPath!, p.Path); }
+                        catch (Exception x) when (IsExpected(x)) { return HandResult.Fail(x.Message); }
+                    }
+                    // Written down in parts. Should the PC stop in between, the next look finds the rest of a part gone from the bin.
+                    foreach (var part in group.Select(x => x.Piece).Chunk(200))
                     {
                         if (stop.IsCancellationRequested) return (items, bytes, notes);
-                        if (files.Exists(p.BinPath!) == Presence.Missing) continue;
-                        HandResult r;
-                        try { r = hands.Purge(p.BinPath!, p.Path); }
-                        catch (Exception x) when (IsExpected(x)) { r = HandResult.Fail(x.Message); }
-                        if (r.Done) Gone(p); else refused.Add((p, r.Why));
+                        var did = InParallel.Map(part, Purge, atLeast: hands.ManyAtOnce ? 4 : int.MaxValue);
+                        Gone([.. part.Where((_, i) => did[i] is { Done: true })]);
+                        for (var i = 0; i < part.Length; i++) if (did[i] is { Done: false } r) refused.Add((part[i], r.Why));
                     }
+                    if (stop.IsCancellationRequested) return (items, bytes, notes);
                     if (receipt is not null && refused.Count > 0)
                     {
                         var answer = Ask(new HelperAsk { Op = HelperOp.Empty, Receipt = receipt, Places = [.. refused.Select(x => new HelperPlace(x.Piece.Path, x.Piece.BinPath))] });
                         for (var i = 0; i < refused.Count; i++)
                         {
                             var r = answer.Results.Count == refused.Count ? answer.Results[i] : HandResult.Fail(answer.Why ?? "The administrator helper went away");
-                            if (r.Done) Gone(refused[i].Piece);
+                            if (r.Done) Gone([refused[i].Piece]);
                             refused[i] = (refused[i].Piece, r.Done ? null : r.Why ?? refused[i].Why);
                         }
                         refused.RemoveAll(x => x.Why is null);
@@ -684,7 +698,7 @@ public sealed class Cleaning(Store store, IHands hands, ChangeGuard guard, Func<
                     Settle(group.Key);
                 }
             }
-            finally { SendHelperHome(); }
+            finally { SendHelperHome(); if (items > 0) hands.BinChanged(); }
             return (items, bytes, notes);
         }
     }

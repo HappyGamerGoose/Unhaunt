@@ -185,9 +185,9 @@ namespace Cleaner.App.Views
 {
     public sealed partial class CleanPage
     {
-        internal void Look(Action<CleanPage> show) { Message.IsOpen = false; Updates.Visibility = Shell.Show(S.Settings.CheckUpdates is null); show(this); }
+        internal void Look(Action<CleanPage> show) { Message.IsOpen = false; show(this); }
         internal void ShowStart(string grew) { ShowStart(); _start.Grown(grew); }
-        internal void PlayBusy() { View.Content = _busy; _busy.Begin("Scanning"); _busy.Say("Checking who owns TslGame", "3.2 GB found so far"); _busy.Find("Skyforge Legends", 6L << 30); _busy.Find("Chrome cache", 420L << 20); _busy.Find("vlc-3.0.21-win64.exe", 40L << 20); }
+        internal void PlayBusy() { Open(_busy); _busy.Begin("Scanning"); _busy.Say("Checking who owns TslGame", "3.2 GB found so far"); _busy.Find("Skyforge Legends", 6L << 30); _busy.Find("Chrome cache", 420L << 20); _busy.Find("vlc-3.0.21-win64.exe", 40L << 20); }
         internal void AsInstalled() => _plan.AsInstalled();
         internal void PlayPlan(ScanResult r, string? ai) { ShowPlan(r); _plan.Agent(ai); if (ai is not null) _plan.Progress(3, 14); }
         internal void PlayProof(ScanResult r) { PlayPlan(r, null); _plan.Say("The AI went through 86 folders and looked closely at 9. It added 4 things to this plan, 2.3 GB."); _plan.PlayOpen(); }
@@ -199,7 +199,7 @@ namespace Cleaner.App.Views
             var lines = r.Lines.Where(l => l.Ticked).Select((l, n) => preview ? new LineReport(l, ActionState.Intended, null, l.Item.Size, l.Decision.Disposal == Disposal.Recycle, n)
                 : n % 5 == 2 ? new LineReport(l, ActionState.Skipped, "Another program has it open", 0, false, n) : new LineReport(l, ActionState.Done, null, l.Item.Size, l.Decision.Disposal == Disposal.Recycle, n)).ToList();
             _result.Load(new RunReport(0, preview, 3_200_000_000, 7_100_000_000, lines, false));
-            View.Content = _result;
+            Open(_result);
         }
     }
 

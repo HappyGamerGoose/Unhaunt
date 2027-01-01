@@ -2,13 +2,13 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Cleaner.App">
-  <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch" Spacing="16" MaxWidth="640">
+  <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch" Spacing="16" MaxWidth="560">
     <TextBlock x:Name="Found" Style="{StaticResource PageTitle}" HorizontalAlignment="Center" TextAlignment="Center" AutomationProperties.HeadingLevel="Level1" />
     <ProgressBar x:Name="Bar" IsIndeterminate="True" Width="320" AutomationProperties.Name="Working" />
     <TextBlock x:Name="Step" Style="{StaticResource Soft}" HorizontalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="2" MinHeight="40" AutomationProperties.LiveSetting="Polite" />
     <Button x:Name="StopButton" Content="Stop" Style="{StaticResource Second}" HorizontalAlignment="Center" MinWidth="140" Click="OnStop" />
     <!-- The newest finds. The room for them is kept, so that nothing jumps when the first one comes. -->
-    <Border x:Name="Finds" Style="{StaticResource Card}" Margin="0,16,0,0" Padding="20,10" Height="164" Opacity="0">
+    <Border x:Name="Finds" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" Margin="0,16,0,0" Padding="4,12" Height="164" Opacity="0">
       <ItemsControl x:Name="Latest" AutomationProperties.Name="The newest finds">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="local:ResultRow">
@@ -17,7 +17,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
-              <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{x:Bind Title}" Style="{StaticResource Soft}" TextTrimming="CharacterEllipsis" />
               <TextBlock Grid.Column="1" Text="{x:Bind Amount}" Style="{StaticResource Number}" />
             </Grid>
           </DataTemplate>

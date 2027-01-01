@@ -29,6 +29,10 @@ public interface IHands
     string? FindInBin(string original, DateTime since);
     /// <summary>Empties one thing out of the bin that this program put there.</summary>
     HandResult Purge(string binPath, string original);
+    /// <summary>Several things may be emptied out of the bin side by side.</summary>
+    bool ManyAtOnce => false;
+    /// <summary>After emptying: File Explorer should draw the bin anew.</summary>
+    void BinChanged() { }
 
     /// <summary>Null when Windows does not say it for every part.</summary>
     AccessRights? ReadRights(string path);

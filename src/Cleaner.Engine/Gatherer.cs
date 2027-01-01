@@ -66,8 +66,13 @@ public sealed class Gatherer(ScanContext scan)
 
     /// <summary>Files that a program holds open, or that changed since the walk, are simply not part of a group.</summary>
     public List<FileEntry> Ready(List<FileEntry> members, CancellationToken stop = default) =>
-        [.. members.AsParallel().AsOrdered().WithDegreeOfParallelism(4).WithCancellation(stop)
-            .Where(m => _w.Files.Stat(m.Path) is { IsLink: false } now && Print(now) == Print(m) && (m.ChangedUtc < scan.Now - TimeSpan.FromDays(30) || _w.Files.InUse(m.Path) == Presence.Missing))];
+        Those(members, m => _w.Files.Stat(m.Path) is { IsLink: false } now && Print(now) == Print(m) && (m.ChangedUtc < scan.Now - TimeSpan.FromDays(30) || _w.Files.InUse(m.Path) == Presence.Missing), stop);
+
+    private static List<FileEntry> Those(IReadOnlyList<FileEntry> members, Func<FileEntry, bool> fit, CancellationToken stop = default)
+    {
+        var fits = InParallel.Map(members, fit, stop);
+        return [.. members.Where((_, i) => fits[i])];
+    }
 
     /// <summary>
     /// The old files of a cache or log folder no signed rule knows, or null. It must call itself one, and hold no program, nothing
@@ -78,7 +83,8 @@ public sealed class Gatherer(ScanContext scan)
         if (!CacheNames.Fits(folder.Path, scan.Places.Folders) || scan.Places.WhyProtected(folder.Path, true, Reason.LooksUnneeded) is not null) return null;
         var before = scan.Now - (reason == Reason.OldDiagnosticFile ? Limits.DiagnosticAge : Limits.RecentlyChanged);
         var old = new List<FileEntry>();
-        var r = scan.Walker.Walk(folder.Path, Reason.LooksUnneeded, e => { if (e.NewestUtc <= before && !taken(e.Path) && ProtectedTypes.PartOfPackage(e.Path) is null) old.Add(e); });
+        var r = scan.Walker.Walk(folder.Path, Reason.LooksUnneeded, e => { if (!taken(e.Path)) old.Add(e); },
+            which: e => e.NewestUtc <= before && ProtectedTypes.PartOfPackage(e.Path) is null);
         if (!r.FullyRead || r.CloudOnly || r.Links > 0 || r.Protected is not null || r.Personal is not null || r.NewestProgramUtc is not null) return null;
         if (Ready(old) is not { Count: > 0 } ready) return null;
         return folder with
@@ -114,7 +120,7 @@ public sealed class Gatherer(ScanContext scan)
     public Item Refresh(Item item)
     {
         if (item.Kind != ItemKind.FileGroup) return item;
-        var still = item.Members.Where(m => _w.Files.Stat(m.Path) is { } now && !now.IsLink && Print(now) == Print(m)).ToList();
+        var still = Those(item.Members, m => _w.Files.Stat(m.Path) is { } now && !now.IsLink && Print(now) == Print(m));
         return item with { Members = still, Files = still.Count, Size = still.Sum(m => m.Size) };
     }
 
@@ -133,7 +139,7 @@ public sealed class Gatherer(ScanContext scan)
         if (item.IsOnDisk && !facts.IsLink && ThroughLink(item)) facts = facts with { IsLink = true };
         if (item.IsOnDisk && scan.Judge.NeedsAdmin(item))
         {
-            facts = facts with { OwnRights = item.Members.Count > 0 ? item.Members.All(m => _w.Files.MayRemove(m.Path)) : _w.Files.MayRemove(item.Path) };
+            facts = facts with { OwnRights = item.Members.Count > 0 ? InParallel.Map(item.Members, m => _w.Files.MayRemove(m.Path)).All(may => may) : _w.Files.MayRemove(item.Path) };
             // Only a signed rule knows which files inside an installed app are junk.
             if (reason is not (Reason.RebuildableCache or Reason.OldDiagnosticFile) || RuleFor(item) is not { } rule || rule.Reason != reason) facts = facts with { InstalledOwner = scan.Catalog.OwnerOf(item.Path)?.Name };
         }
@@ -173,8 +179,7 @@ public sealed class Gatherer(ScanContext scan)
     /// </summary>
     private string? Along(Item item)
     {
-        var into = scan.Links.Where(l => l.Target != Presence.Missing && l.Path is not null && WinPath.Normalize(l.Path) is { } p && WinPath.IsSameOrInside(p, item.Path)
-            && (l.Entry is { } e ? e.Kind is ItemKind.PathEntry or ItemKind.StartupEntry or ItemKind.Shortcut or ItemKind.ScheduledTask && FromEntry(e) is { } entry && !scan.Judge.NeedsAdmin(entry)
+        var into = scan.Pointing.Where(x => x.Link.Target != Presence.Missing && WinPath.IsSameOrInside(x.Path, item.Path)).Select(x => x.Link).Where(l => (l.Entry is { } e ? e.Kind is ItemKind.PathEntry or ItemKind.StartupEntry or ItemKind.Shortcut or ItemKind.ScheduledTask && FromEntry(e) is { } entry && !scan.Judge.NeedsAdmin(entry)
                 : FromRegistry(l.Registry!) is { } key && !scan.Judge.NeedsAdmin(key) && RegistryPlaces.WhyProtected(key.Path, key.ValueName, Reason.DeadRegistryEntry) is null)).ToList();
         return into.Count == 0 ? null : into is [var one] ? $"The {one.KindName} “{one.Title}” points into it and is removed with it" : $"{into.Count:N0} entries that point into it are removed with it";
     }
@@ -200,16 +205,11 @@ public sealed class Gatherer(ScanContext scan)
     private bool ThroughLink(Item item)
     {
         var paths = item.Members.Count == 0 ? [item.Path] : item.Members.Select(m => WinPath.Parent(m.Path)).OfType<string>().Append(item.Path).Distinct(StringComparer.OrdinalIgnoreCase);
-        var good = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var all = new List<(string Path, bool Asked)>();
         foreach (var path in paths)
-        {
-            for (var p = path; p is not null && !WinPath.IsRoot(p) && good.Add(p); p = WinPath.Parent(p))
-            {
-                if (_w.Files.Stat(p) is not { } e) { if (p != path) return true; continue; }
-                if (e.IsLink) return true;
-            }
-        }
-        return false;
+            for (var p = path; p is not null && !WinPath.IsRoot(p) && known.Add(p); p = WinPath.Parent(p)) all.Add((p, p == path));
+        return InParallel.Map(all, a => _w.Files.Stat(a.Path) is { } e ? e.IsLink : !a.Asked).Any(link => link);
     }
 
     private bool HasBin(string path) => path.Length > 3 && WinPath.Normalize(path[..3]) is { } root && _w.System.IsFixedDrive(root);
@@ -256,19 +256,22 @@ public sealed class Gatherer(ScanContext scan)
         var changed = item.Members.Count == 0;
         var cloud = false;
         var use = Presence.Missing;
-        foreach (var m in item.Members)
+        var seen = InParallel.Map(item.Members, m => _w.Files.Stat(m.Path) is not { } now || now.IsLink || now.IsFolder || Print(now) != Print(m) ? default
+            : (Now: now, Guarded: ProtectedTypes.Protected(now.Path)
+                ?? (ProtectedTypes.NeedsLook(now.Path) && ProtectedTypes.HoldsPrivateKey(_w.Files.ReadHead(now.Path, 65_536)) ? "a private key" : null),
+                Personal: ProtectedTypes.Personal(now, strict)));
+        foreach (var (now, secret, own) in seen)
         {
-            if (_w.Files.Stat(m.Path) is not { } now || now.IsLink || now.IsFolder || Print(now) != Print(m)) { changed = true; break; }
-            guarded ??= ProtectedTypes.Protected(now.Path)
-                ?? (ProtectedTypes.NeedsLook(now.Path) && ProtectedTypes.HoldsPrivateKey(_w.Files.ReadHead(now.Path, 65_536)) ? "a private key" : null);
-            personal ??= ProtectedTypes.Personal(now, strict);
+            if (now is null) { changed = true; break; }
+            guarded ??= secret;
+            personal ??= own;
             cloud |= now.IsCloudOnly;
             if (now.NewestUtc > newest) newest = now.NewestUtc;
         }
         // Owners must be closed anyway, and every file is opened once more when it goes. A sample is enough to spot a busy folder.
-        foreach (var m in item.Members.OrderByDescending(m => m.ChangedUtc).Take(200))
+        foreach (var one in InParallel.Map([.. item.Members.OrderByDescending(m => m.ChangedUtc).Take(200)], m => _w.Files.InUse(m.Path)))
         {
-            use = _w.Files.InUse(m.Path);
+            use = one;
             if (use != Presence.Missing) break;
         }
         return new Facts
@@ -320,7 +323,8 @@ public sealed class Gatherer(ScanContext scan)
         if (rule?.ParsedReason is not { } reason) return null;
         // The members must really lie where the rule says. An item cannot borrow another rule's name.
         var folders = RuleFolders.Expand(rule, scan).ToList();
-        if (item.Members.Count == 0 || !item.Members.All(m => folders.Any(f => WinPath.IsInside(m.Path, f)) && RuleFolders.NameFits(WinPath.Name(m.Path), rule.Files))) return null;
+        var names = rule.Files.Split('|');
+        if (item.Members.Count == 0 || !item.Members.All(m => folders.Any(f => WinPath.IsInside(m.Path, f)) && RuleFolders.NameFits(WinPath.Name(m.Path), names))) return null;
         return new RuleHit(rule.Id, reason, TimeSpan.FromDays(rule.MinAgeDays), rule.Owner, rule.Owner.Count == 0 ? Presence.Missing : scan.IsRunning(rule.Owner), rule.ExpiredAt(scan.Now));
     }
 
@@ -513,6 +517,8 @@ public static class RuleFolders
         return at.ToList();
     }
 
-    public static bool NameFits(string name, string pattern) =>
-        pattern.Split('|').Any(p => System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(p, name, ignoreCase: true));
+    public static bool NameFits(string name, string pattern) => NameFits(name, pattern.Split('|'));
+
+    public static bool NameFits(string name, string[] patterns) =>
+        patterns.Any(p => System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(p, name, ignoreCase: true));
 }

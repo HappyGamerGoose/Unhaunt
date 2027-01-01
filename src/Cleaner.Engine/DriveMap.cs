@@ -12,22 +12,31 @@ public sealed record DriveMap
     public long Files { get; init; }
     public long Bytes { get; init; }
 
+    private sealed class Place(string path, Place? above, int depth)
+    {
+        public readonly string Path = path;
+        public readonly Place? Above = above;
+        public readonly int Depth = depth;
+        public long Size;
+    }
+
     private const long Large = 500L * 1024 * 1024;
     private const long Worth = 100L * 1024 * 1024;
 
-    public static DriveMap Build(IFiles files, string root, Func<string, bool> skip, CancellationToken stop, Action<long>? progress = null, int workers = 4)
+    public static DriveMap Build(IFiles files, string root, Func<string, bool> skip, CancellationToken stop, Action<long>? progress = null, int? workers = null)
     {
-        var sizes = new ConcurrentDictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        var seen = new ConcurrentBag<Place>();
         var large = new ConcurrentBag<FileEntry>();
         var dependencies = new ConcurrentBag<string>();
         long count = 0, bytes = 0;
-        var queue = new BlockingCollection<string>(new ConcurrentStack<string>()) { root };
+        var queue = new BlockingCollection<Place>(new ConcurrentStack<Place>()) { new(root, null, 0) };
         var open = 1;
 
         void Work()
         {
-            foreach (var folder in queue.GetConsumingEnumerable())
+            foreach (var at in queue.GetConsumingEnumerable())
             {
+                var folder = at.Path;
                 try
                 {
                     if (stop.IsCancellationRequested) continue;
@@ -40,7 +49,7 @@ public sealed record DriveMap
                             if (skip(e.Path)) continue;
                             if (DeveloperFolders.IsDependencyFolder(WinPath.Name(e.Path)) && !folder.Contains(@"\node_modules", StringComparison.OrdinalIgnoreCase)) dependencies.Add(e.Path);
                             Interlocked.Increment(ref open);
-                            queue.Add(e.Path);
+                            queue.Add(new(e.Path, at, at.Depth + 1));
                             continue;
                         }
                         if (e.IsCloudOnly) continue;
@@ -49,9 +58,9 @@ public sealed record DriveMap
                         var n = Interlocked.Increment(ref count);
                         if (n % 50_000 == 0) progress?.Invoke(n);
                     }
-                    if (own == 0) continue;
+                    at.Size = own;
+                    seen.Add(at);
                     Interlocked.Add(ref bytes, own);
-                    for (string? p = folder; p is not null; p = WinPath.Parent(p)) sizes.AddOrUpdate(p, own, (_, old) => old + own);
                 }
                 finally
                 {
@@ -60,14 +69,19 @@ public sealed record DriveMap
             }
         }
 
-        var threads = Enumerable.Range(0, workers).Select(_ => new Thread(Work) { IsBackground = true, Priority = ThreadPriority.BelowNormal }).ToList();
+        var threads = Enumerable.Range(0, workers ?? InParallel.Workers).Select(_ => new Thread(Work) { IsBackground = true, Priority = ThreadPriority.BelowNormal }).ToList();
         foreach (var t in threads) t.Start();
         foreach (var t in threads) t.Join();
         stop.ThrowIfCancellationRequested();
+
+        // From the bottom up, so each folder hands its whole size on once.
+        foreach (var at in seen.OrderByDescending(p => p.Depth)) if (at.Above is { } above) above.Size += at.Size;
+        // Small, deep folders say nothing useful and would fill the database.
+        var folders = seen.Where(p => p.Size > 0 && (p.Size >= Worth || WinPath.Depth(p.Path) <= 3)).ToDictionary(p => p.Path, p => p.Size, StringComparer.OrdinalIgnoreCase);
+        for (var p = WinPath.Parent(root); p is not null && bytes > 0; p = WinPath.Parent(p)) folders[p] = bytes;
         return new DriveMap
         {
-            // Small, deep folders say nothing useful and would fill the database.
-            Folders = sizes.Where(s => WinPath.Depth(s.Key) <= 3 || s.Value >= Worth).ToDictionary(StringComparer.OrdinalIgnoreCase),
+            Folders = folders,
             LargeFiles = [.. large.OrderByDescending(f => f.Size)], DependencyFolders = [.. dependencies.Order(StringComparer.OrdinalIgnoreCase)], Files = count, Bytes = bytes,
         };
     }

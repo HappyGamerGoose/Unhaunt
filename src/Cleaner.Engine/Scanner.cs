@@ -26,9 +26,15 @@ public sealed class Scanner(ScanContext scan, Gatherer gather, ItemStore items, 
         {
             return new ScanResult { Kind = kind, State = state, DriveFailing = true, Notes = ["Windows expects this drive to fail. Back up your files now. Unhaunt will not clean it."] };
         }
-        foreach (var source in scan.Catalog.FailedSources) _notes.Add($"The list of {source} apps could not be read, so no leftovers are proven this time");
 
         DriveMap? map = null;
+        // The whole drive is measured beside everything else, at low priority. Nothing that is found before depends on it.
+        using var leave = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var waiting = false;
+        var measured = kind != ScanKind.Smart ? null : Task.Run(() => DriveMap.Build(_w.Files, _f.SystemDrive, p => WinPath.Same(p, WinPath.Combine(_f.Windows, "WinSxS")) || WinPath.Same(p, _f.SystemDrive + "$Recycle.Bin"), leave.Token,
+            n => { if (Volatile.Read(ref waiting)) Say($"Measuring folders, {n:N0} files so far"); }), CancellationToken.None);
+        try
+        {
         if (kind == ScanKind.Folder)
         {
             if (folder is null || WinPath.Normalize(folder) is not { } path) throw new ArgumentException("Pick a folder on this PC.");
@@ -45,13 +51,19 @@ public sealed class Scanner(ScanContext scan, Gatherer gather, ItemStore items, 
                 Entries(stop);
                 WindowsJobs();
                 Say("Measuring folders");
-                map = DriveMap.Build(_w.Files, _f.SystemDrive, p => WinPath.Same(p, WinPath.Combine(_f.Windows, "WinSxS")) || WinPath.Same(p, _f.SystemDrive + "$Recycle.Bin"), stop,
-                    n => Say($"Measuring folders, {n:N0} files so far"));
+                Volatile.Write(ref waiting, true);
+                map = measured!.GetAwaiter().GetResult();
                 Projects(map.DependencyFolders, stop);
                 LargeItems(map.LargeFiles);
             }
         }
+        }
+        finally
+        {
+            if (map is null && measured is not null) { leave.Cancel(); ((IAsyncResult)measured).AsyncWaitHandle.WaitOne(); _ = measured.Exception; }
+        }
 
+        _notes.InsertRange(0, scan.Catalog.FailedSources.Select(source => $"The list of {source} apps could not be read, so no leftovers are proven this time"));
         var cases = _unexplained.Where(u => !_taken.Contains(u.Item.Path) && !Ruled(u.Item) && (kind == ScanKind.Folder || u.Item.Size >= WorthAsking)).OrderByDescending(u => u.Item.Size).ToList();
         return new ScanResult
         {
@@ -94,41 +106,55 @@ public sealed class Scanner(ScanContext scan, Gatherer gather, ItemStore items, 
 
     private void RuleItems(CancellationToken stop)
     {
-        foreach (var rule in scan.Rules.Rules)
+        // One look per folder, several at once. The plan is made from them in the order of the rules.
+        var places = Places(_ => true);
+        var last = "";
+        Say("Looking at caches");
+        foreach (var look in InParallel.InOrder(places, p => Look(p.Rule, p.Reason, p.Folder, stop), stop))
         {
-            stop.ThrowIfCancellationRequested();
-            if (rule.ParsedReason is not { } reason || rule.ExpiredAt(scan.Now)) continue;
-            Say($"Looking at {rule.Title}");
-            foreach (var folder in RuleFolders.Expand(rule, scan)) RuleItem(rule, reason, folder, stop);
+            if (last != (last = look.Rule.Title)) Say($"Looking at {last}");
+            Take(look);
         }
     }
 
-    private void RuleItem(Rule rule, Reason reason, string folder, CancellationToken stop)
+    private List<(Rule Rule, Reason Reason, string Folder)> Places(Func<string, bool> which) =>
+        [.. InParallel.Map([.. scan.Rules.Rules.Where(r => r.ParsedReason is not null && !r.ExpiredAt(scan.Now))], r => RuleFolders.Expand(r, scan).Where(which).Select(f => (r, r.ParsedReason!.Value, f)).ToList(), atLeast: 2).SelectMany(p => p)];
+
+    private sealed record RuleLook(Rule Rule, Reason Reason, string Folder, long Size, IReadOnlyList<string> Notes, Item? Item, Facts? Facts);
+
+    private void Take(RuleLook look)
+    {
+        _ruled[look.Folder] = look.Size;
+        _notes.AddRange(look.Notes);
+        Propose(look.Item, look.Reason, look.Reason == Reason.RebuildableCache ? "caches" : "diagnostics", look.Rule.Title, onlyProven: true, look.Facts);
+    }
+
+    /// <summary>Everything there is to know about one folder of a rule. It only looks, and adds to nothing.</summary>
+    private RuleLook Look(Rule rule, Reason reason, string folder, CancellationToken stop)
     {
         var members = new List<FileEntry>();
+        var notes = new List<string>();
+        var names = rule.Files.Split('|');
         var strict = rule.KeepPersonal || scan.Places.IsStrictPlace(folder);
         var oldEnough = scan.Now - TimeSpan.FromDays(rule.MinAgeDays);
-        var report = scan.Walker.Walk(folder, reason, e =>
-        {
-            if (e.NewestUtc > oldEnough || e.IsCloudOnly || !RuleFolders.NameFits(WinPath.Name(e.Path), rule.Files)) return;
-            if (ProtectedTypes.Personal(e, strict) is not null) return;
-            if (scan.Places.WhyProtected(e.Path, false, reason) is not null) return;
-            members.Add(e);
-        }, stop);
-        _ruled[folder] = report.Size;
-        if (members.Count == 0) return;
+        var report = scan.Walker.Walk(folder, reason, members.Add, stop, e =>
+            e.NewestUtc <= oldEnough && !e.IsCloudOnly && RuleFolders.NameFits(WinPath.Name(e.Path), names)
+            && ProtectedTypes.Personal(e, strict) is null && scan.Places.WhyProtected(e.Path, false, reason) is null);
+        RuleLook Nothing() => new(rule, reason, folder, report.Size, notes, null, null);
+        if (members.Count == 0) return Nothing();
         // "A folder that holds one of these at any depth is blocked whole": each folder directly inside counts on its own.
         if (report.Protected is { } why && members.RemoveAll(m => report.ProtectedChildren.Contains(WinPath.ChildOf(m.Path, folder)!)) > 0)
-            _notes.Add($"Part of {rule.Title} was left alone, because it contains {why}");
-        if (members.Count == 0) return;
+            notes.Add($"Part of {rule.Title} was left alone, because it contains {why}");
+        if (members.Count == 0) return Nothing();
         if (rule.Owner.Count > 0 && scan.IsRunning(rule.Owner) != Presence.Missing)
         {
-            _notes.Add($"{rule.Title} was left alone, because {rule.Owner[0]} is open");
-            return;
+            notes.Add($"{rule.Title} was left alone, because {rule.Owner[0]} is open");
+            return Nothing();
         }
         var ready = gather.Ready(members, stop);
-        if (ready.Count == 0) return;
-        Propose(Gatherer.FromGroup(folder, rule.Title, ready, rule.Id), reason, reason == Reason.RebuildableCache ? "caches" : "diagnostics", rule.Title, onlyProven: true);
+        if (ready.Count == 0) return Nothing();
+        var item = Gatherer.FromGroup(folder, rule.Title, ready, rule.Id);
+        return Nothing() with { Item = item, Facts = gather.Gather(item, reason) };
     }
 
     // ---- Downloads: duplicates, setup files, unpacked archives --------------------------------------------------
@@ -208,16 +234,17 @@ public sealed class Scanner(ScanContext scan, Gatherer gather, ItemStore items, 
             (_f.Local, "AppData"), (WinPath.Combine(_f.Local, "Programs"), "AppData"), (_f.LocalLow, "AppData"), (_f.Roaming, "AppData"),
             (_f.ProgramData, "ProgramData"), (_f.ProgramFiles, "Program Files"), (_f.ProgramFilesX86, "Program Files"),
         ];
+        var children = new List<(string Path, string Area)>();
         foreach (var (root, area) in roots)
         {
             if (root is null || _w.Files.List(root) is not { } all) continue;
-            var children = all.Where(c => c is { IsFolder: true, IsLink: false } && !roots.Any(r => r.Root is not null && WinPath.Same(r.Root, c.Path))).Select(c => c.Path).ToList();
-            gather.Prepare([.. children.Where(NeedsLook)], p => Say($"Checking who owns {WinPath.Name(p)}"), stop);
-            foreach (var child in children)
-            {
-                stop.ThrowIfCancellationRequested();
-                Examine(child, area, mayDescend: true, stop);
-            }
+            children.AddRange(all.Where(c => c is { IsFolder: true, IsLink: false } && !roots.Any(r => r.Root is not null && WinPath.Same(r.Root, c.Path))).Select(c => (c.Path, area)));
+        }
+        gather.Prepare([.. children.Select(c => c.Path).Where(NeedsLook)], p => Say($"Checking who owns {WinPath.Name(p)}"), stop);
+        foreach (var (child, area) in children)
+        {
+            stop.ThrowIfCancellationRequested();
+            Examine(child, area, mayDescend: true, stop);
         }
     }
 
@@ -383,11 +410,7 @@ public sealed class Scanner(ScanContext scan, Gatherer gather, ItemStore items, 
     {
         if (_w.Files.Stat(path) is not { IsFolder: true }) throw new ArgumentException("That folder could not be opened.");
         if (!_w.System.IsFixedDrive(path[..3])) throw new ArgumentException("Drives without a Recycle Bin, such as USB sticks and network drives, are not scanned.");
-        foreach (var rule in scan.Rules.Rules)
-        {
-            if (rule.ParsedReason is not { } reason || rule.ExpiredAt(scan.Now)) continue;
-            foreach (var f in RuleFolders.Expand(rule, scan).Where(f => WinPath.IsSameOrInside(f, path))) RuleItem(rule, reason, f, stop);
-        }
+        foreach (var look in InParallel.InOrder(Places(f => WinPath.IsSameOrInside(f, path)), p => Look(p.Rule, p.Reason, p.Folder, stop), stop)) Take(look);
         Downloads(path, stop);
         var map = DriveMap.Build(_w.Files, path, _ => false, stop);
         Projects(map.DependencyFolders, stop);

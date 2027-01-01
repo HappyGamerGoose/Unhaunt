@@ -32,7 +32,7 @@ public static class Seal
         var lines = new string?[all.Count];
         var read = new bool[all.Count];
         for (var i = 0; i < all.Count; i++) if (!all[i].Entry.IsFolder && !all[i].Entry.IsLink && !all[i].Entry.IsCloudOnly && (budget -= all[i].Entry.Size) >= 0) read[i] = true;
-        Parallel.For(0, all.Count, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = stop }, i =>
+        Parallel.For(0, all.Count, new ParallelOptions { MaxDegreeOfParallelism = InParallel.Workers, CancellationToken = stop }, i =>
         {
             var (name, e) = all[i];
             lines[i] = $"{name}|{(e.IsFolder ? "folder" : e.Size)}|{(e.IsLink ? "link" : e.IsFolder ? "" : read[i] ? Content(files, e.Path) ?? "?" : e.ChangedUtc.Ticks)}";

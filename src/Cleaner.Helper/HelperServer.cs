@@ -324,6 +324,8 @@ public sealed class HelperServer(World world, Func<ScanContext> look, ChangeGuar
     private HelperAnswer Empty(string? receipt, IReadOnlyList<HelperPlace> places)
     {
         if (vault.Load(receipt) is not { Pieces.Count: > 0 } r) return HelperAnswer.No("The helper has no safe record of this, so it stays in the Recycle Bin");
-        return Each(r, places, (piece, bin) => !guard.AllowsPath(piece.Path) ? HandResult.Fail("This is a preview") : bin is null || !IsIt(piece, bin) ? HandResult.Fail("It is not what Unhaunt put in the Recycle Bin, so it stays there") : hands.Purge(bin, piece.Path));
+        var answer = Each(r, places, (piece, bin) => !guard.AllowsPath(piece.Path) ? HandResult.Fail("This is a preview") : bin is null || !IsIt(piece, bin) ? HandResult.Fail("It is not what Unhaunt put in the Recycle Bin, so it stays there") : hands.Purge(bin, piece.Path));
+        hands.BinChanged();
+        return answer;
     }
 }

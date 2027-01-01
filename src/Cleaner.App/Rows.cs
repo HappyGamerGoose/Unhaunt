@@ -128,7 +128,7 @@ public sealed class PieceRow(JournalAction action)
 {
     public JournalAction Action => action;
     public string Title => Unseen.Remove(action.Title);
-    public string About => string.Join(". ", new[] { State(action), action.Note }.OfType<string>().Where(s => s.Length > 0));
+    public string About => string.Join(". ", new[] { State(action), action.Note }.OfType<string>().Where((s, i) => s.Length > 0 && (i == 0 || !State(action).StartsWith(s, StringComparison.Ordinal))));
     public string Place => Unseen.Remove(action.Path);
     public Visibility CanUndo => Shell.Show(action.CanUndo);
     public string UndoName => $"Put {Title} back";

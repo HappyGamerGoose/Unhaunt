@@ -42,9 +42,6 @@ public sealed partial class StartView : UserControl
     private void OnConnect(object sender, RoutedEventArgs e) => ConnectAi?.Invoke();
     private void OnKind(object sender, RoutedEventArgs e)
     {
-        // The picked card wears a ring.
-        if (FolderRing is null) return;
-        (SmartRing.Visibility, QuickRing.Visibility, FolderRing.Visibility) = (Shell.Show(Smart.IsChecked == true), Shell.Show(IsQuick), Shell.Show(PicksFolder));
         Explain();
     }
 

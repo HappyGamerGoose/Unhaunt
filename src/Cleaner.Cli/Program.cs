@@ -18,7 +18,7 @@ switch (command)
         var kind = args.ElementAtOrDefault(1) switch { "quick" => ScanKind.Quick, "folder" => ScanKind.Folder, _ => ScanKind.Smart };
         var system = new RealSystem();
         double first = 0;
-        var scan = new ScanContext(system.World, SignedPack.BuiltIn());
+        var scan = new ScanContext(system.World, SignedPack.BuiltIn(), wait: false);
         var mapped = watch.Elapsed.TotalSeconds;
         var items = new ItemStore();
         var steps = args.Contains("--steps");

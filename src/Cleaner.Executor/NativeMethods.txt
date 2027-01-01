@@ -8,6 +8,7 @@ FileOperation
 IFileOperationProgressSink
 IShellItem
 SHCreateItemFromParsingName
+SHCreateItemFromRelativeName
 FILEOPERATION_FLAGS
 _TRANSFER_SOURCE_FLAGS
 SHChangeNotify

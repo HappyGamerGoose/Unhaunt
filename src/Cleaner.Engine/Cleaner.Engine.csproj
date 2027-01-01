@@ -10,4 +10,7 @@
     <EmbeddedResource Include="Packs\rules.json" LogicalName="rules.json" />
     <EmbeddedResource Include="Packs\rules.pub" LogicalName="rules.pub" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cleaner.Tests" />
+  </ItemGroup>
 </Project>

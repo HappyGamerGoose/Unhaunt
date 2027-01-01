@@ -77,6 +77,8 @@ public sealed unsafe partial class RealHands(ChangeGuard guard, RealFiles files)
     {
         private readonly Dictionary<string, SafeFileHandle?> _folders = new(StringComparer.OrdinalIgnoreCase);
         public bool Hold(string folder) => (_folders.TryGetValue(folder, out var h) ? h : _folders[folder] = RealHands.Hold(folder)) is not null;
+        /// <summary>For several threads at once, after all folders are held.</summary>
+        public bool Has(string folder) => _folders.GetValueOrDefault(folder) is not null;
         public void Dispose() { foreach (var h in _folders.Values) h?.Dispose(); }
     }
 
@@ -101,29 +103,32 @@ public sealed unsafe partial class RealHands(ChangeGuard guard, RealFiles files)
         foreach (var s in seen) Demand(s.Path);
         var results = new HandResult[seen.Count];
         using var held = new Held();
-        var queue = new List<int>();
-        for (var i = 0; i < seen.Count; i++)
+        foreach (var folder in seen.Select(s => Folder(s.Path)).Distinct(StringComparer.OrdinalIgnoreCase)) held.Hold(folder);
+        var wrong = InParallel.Map(seen, s =>
         {
-            var s = seen[i];
-            if (WinPath.Normalize(s.Path) is null || s.Path.Length >= 259) { results[i] = HandResult.Skip("The Recycle Bin cannot take a name this long"); continue; }
-            if (!held.Hold(Folder(s.Path))) { results[i] = HandResult.Skip("Its folder is not where it was"); continue; }
+            if (WinPath.Normalize(s.Path) is null || s.Path.Length >= 259) return HandResult.Skip("The Recycle Bin cannot take a name this long");
+            if (!held.Has(Folder(s.Path))) return HandResult.Skip("Its folder is not where it was");
             using var h = Open(s.Path, ReadAttributes, NoDelete | FILE_SHARE_MODE.FILE_SHARE_DELETE);
-            if (h.IsInvalid) { results[i] = HandResult.Skip(Why()); continue; }
-            if (RealFiles.Stat(h, s.Path) is not { IsLink: false, IsCloudOnly: false } now || !Same(now, s) || !IsAt(h, s.Path)) { results[i] = HandResult.Skip(Changed); continue; }
-            queue.Add(i);
-        }
+            if (h.IsInvalid) return HandResult.Skip(Why());
+            return RealFiles.Stat(h, s.Path) is not { IsLink: false, IsCloudOnly: false } now || !Same(now, s) || !IsAt(h, s.Path) ? HandResult.Skip(Changed) : null;
+        });
+        var queue = new List<int>();
+        for (var i = 0; i < seen.Count; i++) if (wrong[i] is { } why) results[i] = why; else queue.Add(i);
         if (queue.Count == 0) return results;
 
         foreach (var i in queue) BetweenCheckAndChange?.Invoke(seen[i].Path);
-        var moved = UntilAnswered([.. queue.Select(i => seen[i].Path)], paths => Shell(paths, stop), stop);
+        var moved = UntilAnswered([.. queue.Select(i => seen[i].Path)], paths => SideBySide(paths, stop), stop);
+        var places = InParallel.Map(queue, i => moved.TryGetValue(seen[i].Path, out var a) && a is { Done: true, Place: { } place } ? files.Stat(place)?.FileId : null);
+        var at = 0;
         foreach (var i in queue)
         {
             var s = seen[i];
+            var id = places[at++];
             if (!moved.TryGetValue(s.Path, out var answer)) { results[i] = HandResult.Skip("Windows did not get to it"); continue; }
-            if (ReferenceEquals(answer, NoPlace)) answer = WithoutPlace(s);
+            if (ReferenceEquals(answer, NoPlace)) { answer = WithoutPlace(s); id = answer.Done ? files.Stat(answer.Place!)?.FileId : null; }
             if (!answer.Done) { results[i] = answer; continue; }
             // The bin must hold the very thing the scan saw. If somebody swapped it in the last instant, it goes straight back.
-            if (s.FileId is not null && files.Stat(answer.Place!) is { FileId: { } id } && id != s.FileId)
+            if (s.FileId is not null && id is not null && id != s.FileId)
             {
                 var back = MoveBack(answer.Place!, s.Path, s.Path);
                 results[i] = back.Done ? HandResult.Skip(Changed) : new HandResult(HandState.Done, answer.Place, Changed);
@@ -158,6 +163,18 @@ public sealed unsafe partial class RealHands(ChangeGuard guard, RealFiles files)
         return all;
     }
 
+    /// <summary>Windows computes for some milliseconds on each file, on one thread. So a long list goes in two parts at once. More would only wait for each other.</summary>
+    private static Dictionary<string, HandResult> SideBySide(IReadOnlyList<string> paths, CancellationToken stop)
+    {
+        const int parts = 2;
+        if (paths.Count < 24) return Shell(paths, stop);
+        var results = new Dictionary<string, HandResult>[parts];
+        Parallel.For(0, parts, new ParallelOptions { MaxDegreeOfParallelism = parts }, n =>
+            results[n] = Shell([.. paths.Skip(n * paths.Count / parts).Take((n + 1) * paths.Count / parts - n * paths.Count / parts)], stop));
+        foreach (var (path, answer) in results[1]) results[0].TryAdd(path, answer);
+        return results[0];
+    }
+
     private static Dictionary<string, HandResult> Shell(IReadOnlyList<string> paths, CancellationToken stop)
     {
         var results = new Dictionary<string, HandResult>(StringComparer.OrdinalIgnoreCase);
@@ -175,14 +192,17 @@ public sealed unsafe partial class RealHands(ChangeGuard guard, RealFiles files)
                     op.SetOperationFlags(FILEOPERATION_FLAGS.FOF_NOCONFIRMATION | FILEOPERATION_FLAGS.FOF_SILENT | FILEOPERATION_FLAGS.FOF_NOERRORUI
                         | FILEOPERATION_FLAGS.FOF_WANTNUKEWARNING | FILEOPERATION_FLAGS.FOFX_RECYCLEONDELETE | FILEOPERATION_FLAGS.FOF_NO_CONNECTED_ELEMENTS);
                     var sink = new Sink(results, stop);
-                    var kind = typeof(IShellItem).GUID;
+                    IShellItem? folder = null;
+                    var at = "";
                     foreach (var path in paths)
                     {
-                        object item;
-                        HRESULT opened;
-                        fixed (char* p = path) opened = PInvoke.SHCreateItemFromParsingName(new PCWSTR(p), null, &kind, out item);
-                        if (opened.Failed) { results[path] = HandResult.Skip("Windows could not open it"); continue; }
-                        op.DeleteItem((IShellItem)item, sink);
+                        // To find a whole path, Windows starts at the desktop each time. Most files lie in the folder of the one before.
+                        if (!at.Equals(at = Folder(path), StringComparison.OrdinalIgnoreCase)) folder = Find(at);
+                        var item = folder is null ? null : Find(WinPath.Name(path), folder);
+                        // Whatever the short way finds must be the very path that was asked for. Otherwise the long way is taken.
+                        if (item is null || !path.Equals(Sink.NameOf(item), StringComparison.OrdinalIgnoreCase)) item = Find(path);
+                        if (item is null) { results[path] = HandResult.Skip("Windows could not open it"); continue; }
+                        op.DeleteItem(item, sink);
                     }
                     try { op.PerformOperations(); }
                     catch (COMException) { } // per-item answers are in the sink
@@ -198,12 +218,22 @@ public sealed unsafe partial class RealHands(ChangeGuard guard, RealFiles files)
         return results;
     }
 
+    /// <summary>A whole path, or a name inside a folder that was found before.</summary>
+    private static IShellItem? Find(string name, IShellItem? folder = null)
+    {
+        var kind = typeof(IShellItem).GUID;
+        object item;
+        HRESULT found;
+        fixed (char* p = name) found = folder is null ? PInvoke.SHCreateItemFromParsingName(new PCWSTR(p), null, &kind, out item) : PInvoke.SHCreateItemFromRelativeName(folder, new PCWSTR(p), null, &kind, out item);
+        return found.Failed ? null : (IShellItem)item;
+    }
+
     private sealed class Sink(Dictionary<string, HandResult> results, CancellationToken stop) : IFileOperationProgressSink
     {
         private const int Abort = unchecked((int)0x80004004);
         private const uint RecycleIfPossible = 0x80;
 
-        private static string? NameOf(IShellItem? item)
+        public static string? NameOf(IShellItem? item)
         {
             if (item is null) return null;
             PWSTR name;
@@ -259,7 +289,7 @@ public sealed unsafe partial class RealHands(ChangeGuard guard, RealFiles files)
     {
         foreach (var s in seen) Demand(s.Path);
         var results = new HandResult[seen.Count];
-        Parallel.For(0, seen.Count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
+        Parallel.For(0, seen.Count, new ParallelOptions { MaxDegreeOfParallelism = InParallel.Workers }, i =>
         {
             results[i] = stop.IsCancellationRequested ? HandResult.Skip("Stopped before the end") : DeleteOne(seen[i]);
         });
@@ -367,9 +397,11 @@ public sealed unsafe partial class RealHands(ChangeGuard guard, RealFiles files)
         var info = DemandFromBin(binPath, original);
         if (!Tree(binPath, 0)) return HandResult.Fail(Why());
         using (var h = Open(info, Delete_ | ReadAttributes, NoDelete | FILE_SHARE_MODE.FILE_SHARE_DELETE)) if (!h.IsInvalid) Remove(h);
-        SHUpdateRecycleBinIcon();
         return HandResult.Ok();
     }
+
+    public bool ManyAtOnce => true;
+    public void BinChanged() => SHUpdateRecycleBinIcon();
 
     /// <summary>Deletes what is inside, then itself. A link is removed as a link, and what it points at is never seen.</summary>
     private bool Tree(string path, int depth)

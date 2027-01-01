@@ -11,7 +11,7 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
     <TextBlock Text="History" Style="{StaticResource PageTitle}" AutomationProperties.HeadingLevel="Level1" />
-    <InfoBar x:Name="Message" Grid.Row="1" Margin="0,16,0,0" IsOpen="False" />
+    <InfoBar x:Name="Message" Grid.Row="1" Margin="0,16,0,0" IsOpen="False" Visibility="{x:Bind Message.IsOpen, Mode=OneWay}" />
     <Border x:Name="Numbers" Grid.Row="2" Margin="0,16,0,0" Style="{StaticResource Card}">
       <views:Facts x:Name="Totals" />
     </Border>
@@ -19,7 +19,7 @@
       <TextBlock Text="Nothing has been cleaned yet" Style="{StaticResource Soft}" />
     </StackPanel>
     <local:Sides x:Name="Panes" Grid.Row="3" Margin="0,16,0,0" ListShare="0.36">
-      <Border Style="{StaticResource Card}">
+      <Border Style="{StaticResource Card}" VerticalAlignment="Top">
         <ListView x:Name="List" SelectionMode="Single" SelectionChanged="OnRun" Padding="4,8" AutomationProperties.Name="Every clean, newest first">
           <ListView.ItemContainerStyle>
             <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">

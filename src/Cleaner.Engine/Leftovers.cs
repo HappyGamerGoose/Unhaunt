@@ -60,9 +60,9 @@ public sealed class Leftovers(ScanContext scan)
 
     private void AddLinks(string path, List<Raw> raw)
     {
-        foreach (var l in scan.Links)
+        foreach (var (l, p) in scan.Pointing)
         {
-            if (l.Target != Presence.Missing || l.Path is null || WinPath.Normalize(l.Path) is not { } p || !WinPath.IsInside(p, path)) continue;
+            if (l.Target != Presence.Missing || !WinPath.IsInside(p, path)) continue;
             raw.Add(new Raw(ClueFamily.Link, l.Title, l.Registry?.Publisher, $"The {l.KindName} “{l.Title}” points into it, but {WinPath.Name(p)} is gone"));
             if (raw.Count > 12) break;
         }

@@ -25,6 +25,8 @@ public sealed class AppCatalog
     private readonly Dictionary<string, string> _aliases;
     private readonly List<(InstalledApp App, string[] Words, string Joined, string[] Maker)> _apps = [];
 
+    private readonly (InstalledApp App, string Folder)[] _homes;
+
     public bool Complete { get; }
     public IReadOnlyList<string> FailedSources { get; }
     public IReadOnlyList<InstalledApp> Apps { get; }
@@ -34,6 +36,7 @@ public sealed class AppCatalog
         FailedSources = [.. sources.Where(s => s.Failed).Select(s => s.Name)];
         Complete = sources.Count > 0 && FailedSources.Count == 0;
         Apps = [.. sources.SelectMany(s => s.Apps)];
+        _homes = [.. Apps.Select(a => (a, WinPath.Normalize(a.InstallFolder?.Trim().Trim('"').TrimEnd('\\')))).Where(x => x.Item2 is not null && WinPath.Depth(x.Item2) >= 2).Select(x => (x.a, x.Item2!))];
         _aliases = (aliases ?? []).GroupBy(a => Join(Words(a.Folder)), StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().App, StringComparer.Ordinal);
         foreach (var app in Apps)
         {
@@ -132,9 +135,11 @@ public sealed class AppCatalog
     }
 
     /// <summary>The app whose own folder this is, or lies in, or contains.</summary>
-    public InstalledApp? OwnerOf(string path) => Apps.FirstOrDefault(a =>
-        WinPath.Normalize(a.InstallFolder?.Trim().Trim('"').TrimEnd('\\')) is { } folder && WinPath.Depth(folder) >= 2
-        && (WinPath.IsSameOrInside(path, folder) || WinPath.IsInside(folder, path)));
+    public InstalledApp? OwnerOf(string path)
+    {
+        foreach (var (app, folder) in _homes) if (WinPath.IsSameOrInside(path, folder) || WinPath.IsInside(folder, path)) return app;
+        return null;
+    }
 
     public IEnumerable<InstalledApp> Search(string query)
     {

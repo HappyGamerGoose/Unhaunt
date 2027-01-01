@@ -211,6 +211,24 @@ public class RealHandsTests
         }
     }
 
+    /// <summary>Two parts at once, names Windows treats in its own way, and a name that is there twice in different folders.</summary>
+    [Fact]
+    public void A_long_list_from_many_folders_goes_and_comes_back_whole()
+    {
+        using var t = new TestArea();
+        string[] names = ["plain.log", "two words.log", "ünïcode – ok.log", "50% & more; [x].log", "desktop.ini", "shortcut.lnk", "no extension", ".hidden", "a.b.c.log"];
+        var seen = Enumerable.Range(0, 90).Select(i => t.Seen(t.Write($@"logs {i % 10}\{names[i / 10]}", $"log {i}"))).ToList();
+        var r = t.Hands.Recycle(seen, default);
+        Assert.All(r, x => Assert.Equal(HandState.Done, x.State));
+        Assert.Equal(90, r.Select(x => x.Place).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        for (var i = 0; i < 90; i++)
+        {
+            Assert.Equal(seen[i].FileId, t.Files.Stat(r[i].Place!)!.FileId);
+            Assert.True(t.Hands.MoveBack(r[i].Place!, seen[i].Path, seen[i].Path).Done);
+            Assert.Equal($"log {i}", File.ReadAllText(seen[i].Path));
+        }
+    }
+
     [Fact]
     public void Windows_does_not_take_the_folder_that_belongs_to_a_web_page()
     {
