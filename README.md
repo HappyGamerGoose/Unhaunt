@@ -62,12 +62,12 @@ Being talked into something by a file name changes nothing: the check still fail
 
 ## Install
 
-Download **Unhaunt-1.0-Setup.exe** from the [latest release](https://github.com/HappyGamerGoose/Unhaunt/releases/latest)
+Download **Unhaunt-1.1-Setup.exe** from the [latest release](https://github.com/HappyGamerGoose/Unhaunt/releases/latest)
 and run it. It installs for your account only, in `%LOCALAPPDATA%\HappyGamerGoose.Unhaunt`, and needs no administrator rights.
 
 - You need Windows 11 on an x64 PC.
 - The installer is **not signed**, so Windows SmartScreen warns about it. To go on, choose **More info**, then **Run anyway**.
-- This is a first release, built and tried on one PC. Read the plan before you press Clean, and keep a backup of what
+- Unhaunt is new, and was built and tried on one PC. Read the plan before you press Clean, and keep a backup of what
   matters to you.
 
 To remove it, uninstall Unhaunt in Windows Settings like any other app.

@@ -224,8 +224,24 @@ public sealed partial class Store : IDisposable, IOwnership
         r => new JournalRun { Id = r.GetInt64(0), Started = T(r.GetString(1)), Finished = Str(r, 2) is { } f ? T(f) : null, By = r.GetString(3), FreedNow = r.GetInt64(4), Waiting = r.GetInt64(5), Note = Str(r, 6) }, most);
 
     /// <summary>All cleans so far. Freed is what is gone for good: deleted at once, or emptied from the Recycle Bin since.</summary>
-    public (int Cleans, long Freed, DateTime? Last) SoFar() => Read("SELECT (SELECT COUNT(*) FROM runs), (SELECT COALESCE(SUM(freed),0) FROM runs) + (SELECT COALESCE(SUM(size),0) FROM actions WHERE state=$1), (SELECT started FROM runs ORDER BY id DESC LIMIT 1)",
-        r => (r.GetInt32(0), r.GetInt64(1), Str(r, 2) is { } last ? T(last) : (DateTime?)null), nameof(ActionState.Emptied))[0];
+    public (int Cleans, long Freed, DateTime? Last) SoFar()
+    {
+        var (cleans, freed) = Freed("1=1");
+        var old = Get<Before>(Dropped) ?? new Before(0, 0);
+        return (old.Cleans + cleans, old.Freed + freed, Read("SELECT started FROM runs ORDER BY id DESC LIMIT 1", r => T(r.GetString(0))) is [var last] ? last : null);
+    }
+
+    /// <summary>What the runs that are older than the history came to.</summary>
+    private sealed record Before(int Cleans, long Freed);
+    private const string Dropped = "before the history";
+
+    /// <summary>Counted piece by piece: of one folder, a part may have been put back and the rest emptied.</summary>
+    private (int Cleans, long Freed) Freed(string which, params object?[] values) => Read($"""
+        WITH some AS (SELECT id, freed FROM runs WHERE {which})
+        SELECT (SELECT COUNT(*) FROM some), (SELECT COALESCE(SUM(freed),0) FROM some)
+            + (SELECT COALESCE(SUM(p.size),0) FROM pieces p JOIN actions a ON a.id=p.action WHERE p.state='Emptied' AND a.run IN (SELECT id FROM some))
+            + (SELECT COALESCE(SUM(a.size),0) FROM actions a WHERE a.state='Emptied' AND a.run IN (SELECT id FROM some) AND NOT EXISTS (SELECT 1 FROM pieces p WHERE p.action=a.id))
+        """, r => (r.GetInt32(0), r.GetInt64(1)), values)[0];
 
     public IReadOnlyList<JournalAction> Actions(long run) => Read($"SELECT {ActionColumns} FROM actions WHERE run=$1 ORDER BY id", ToAction, run);
     public JournalAction? Action(long id) => Read($"SELECT {ActionColumns} FROM actions WHERE id=$1", ToAction, id).FirstOrDefault();
@@ -248,6 +264,8 @@ public sealed partial class Store : IDisposable, IOwnership
         var undo = Read("SELECT undo FROM actions JOIN runs ON runs.id=actions.run WHERE runs.started<$1 AND undo IS NOT NULL", r => r.GetString(0), before);
         Together("clean-up", () =>
         {
+            var old = Get<Before>(Dropped) ?? new Before(0, 0);
+            if (Freed("started<$1", before) is { Cleans: > 0 } gone) Set(Dropped, new Before(old.Cleans + gone.Cleans, old.Freed + gone.Freed));
             Write("", "DELETE FROM runs WHERE started<$1", before);
             Write("", "DELETE FROM agent_runs WHERE started<$1", before);
             Write("", "DELETE FROM sizes WHERE taken<$1", before);

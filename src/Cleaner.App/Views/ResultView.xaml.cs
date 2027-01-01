@@ -75,7 +75,7 @@ public sealed partial class ResultView : UserControl
     private async Task Recount()
     {
         var (s, run) = (Shell.Session, _report!.RunId);
-        var (undo, waiting) = await Task.Run(() => (s.Store.Actions(run).Any(a => a.CanUndo), s.Waiting().Items > 0));
+        var (waiting, undo) = await Task.Run(() => (s.Waiting().Items > 0, s.Store.Actions(run).Any(a => a.CanUndo)));
         (UndoButton.Visibility, EmptyButton.Visibility) = (Shell.Show(undo), Shell.Show(waiting));
     }
 

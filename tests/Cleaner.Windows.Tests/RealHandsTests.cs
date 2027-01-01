@@ -297,6 +297,52 @@ public class RealHandsTests
         Assert.Equal("the user's own", File.ReadAllText(junk));
     }
 
+    /// <summary>Windows once said yes to a folder of 550 MB and left it where it was. The app then said that it was gone for good.</summary>
+    [Fact]
+    public void A_yes_without_a_place_in_the_bin_is_looked_up_on_the_disk()
+    {
+        using var t = new TestArea();
+        t.Write(@"still here\a.txt");
+        var stays = t.Seen(t.At("still here"));
+        var r = t.Hands.WithoutPlace(stays);
+        Assert.Equal((HandState.Skipped, "Windows left it where it is. A program may be using it"), (r.State, r.Why));
+
+        var path = t.Write("gone.txt");
+        var seen = t.Seen(path);
+        var place = One(t.Hands.Recycle([seen], default)).Place!;
+        Assert.Equal(HandResult.Ok(place), t.Hands.WithoutPlace(seen));
+        t.Write("gone.txt", "something new at its place");
+        Assert.Equal(HandResult.Ok(place), t.Hands.WithoutPlace(seen));
+        Assert.True(t.Hands.Purge(place, path).Done);
+        Assert.Equal("Windows removed it without the Recycle Bin", t.Hands.WithoutPlace(seen).Why);
+    }
+
+    [Fact]
+    public void One_item_that_does_not_fit_does_not_keep_the_others_from_going()
+    {
+        var asked = new List<string>();
+        Dictionary<string, HandResult> Shell(IReadOnlyList<string> paths)
+        {
+            asked.Add(string.Concat(paths));
+            var d = new Dictionary<string, HandResult>();
+            foreach (var p in paths)
+            {
+                d[p] = p is "b" or "d" ? HandResult.Skip("too big") : HandResult.Ok("bin " + p);
+                if (p is "b" or "d") break;
+            }
+            return d;
+        }
+        var all = RealHands.UntilAnswered(["a", "b", "c", "d", "e"], Shell, default);
+        Assert.Equal(["abcde", "cde", "e"], asked);
+        Assert.Equal(["a", "c", "e"], all.Where(x => x.Value.Done).Select(x => x.Key).Order());
+
+        // No answer at all, or a stop: it is not tried for ever.
+        asked.Clear();
+        Assert.Empty(RealHands.UntilAnswered(["a", "b"], p => { asked.Add(""); return []; }, default));
+        RealHands.UntilAnswered(["a", "b", "c"], Shell, new CancellationToken(true));
+        Assert.Equal(2, asked.Count);
+    }
+
     [Fact]
     public void Deleting_takes_only_what_was_seen()
     {

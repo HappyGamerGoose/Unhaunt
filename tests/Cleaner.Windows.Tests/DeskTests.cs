@@ -332,6 +332,15 @@ public class DeskTests
         }
         store.FinishRun(run, 40, 110);
         Assert.Equal((1, 140L, (DateTime?)at), store.SoFar());
+
+        // After 90 days the history is dropped, and what it came to still counts.
+        at = at.AddDays(100);
+        store.DropOld();
+        Assert.Empty(store.Runs());
+        Assert.Equal((1, 140L, (DateTime?)null), store.SoFar());
+        store.FinishRun(store.StartRun("click"), 5, 0);
+        store.DropOld();
+        Assert.Equal((2, 145L, (DateTime?)at), store.SoFar());
     }
 
     // ---- The model ------------------------------------------------------------------------------------------------
@@ -596,7 +605,7 @@ public class DeskTests
     [Fact]
     public void Windows_list_of_apps_shows_two_version_numbers()
     {
-        Assert.Equal("1.0", InstallHooks.Version);
+        Assert.Equal("1.1", InstallHooks.Version);
         using var t = new TestArea();
         var key = RegPath.SubPath(t.Key) + @"\entry";
         const string root = @"C:\Users\ann\AppData\Local\HappyGamerGoose.Unhaunt";

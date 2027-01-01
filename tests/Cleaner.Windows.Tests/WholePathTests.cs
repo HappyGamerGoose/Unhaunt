@@ -97,6 +97,48 @@ public class WholePathTests(ITestOutputHelper output)
         Assert.Equal(0, cleaning.UndoRun(again.RunId, t.Files).Restored - 1); // only the renamed photo can still go back
     }
 
+    /// <summary>The owner may also empty the bin, or take things out of it, without Unhaunt.</summary>
+    [Fact]
+    public void What_happens_to_the_bin_in_File_Explorer_is_noticed()
+    {
+        using var t = new TestArea();
+        Fill(t);
+        var system = new RealSystem(null, f => Move(f, t.Folder));
+        using var store = new Store(t.At(@"data\unhaunt.db"));
+        var cleaning = New(store, system.World, t.Folder);
+        var r = cleaning.Run(Plan(system.World));
+        long freed = store.SoFar().Freed;
+        Assert.Equal(r.FreedNow, freed);
+        void Empty(Piece p) { File.Delete(RecycleBin.InfoFile(p.BinPath!)!); File.Delete(p.BinPath!); }
+
+        // One duplicate is emptied, and an app makes a new file at its place. The other one is put back.
+        var twins = store.Actions(r.RunId).Where(a => a.Group == "duplicates").ToList();
+        var (lost, back) = (Assert.Single(store.Pieces(twins[0].Id)), Assert.Single(store.Pieces(twins[1].Id)));
+        Empty(lost);
+        File.WriteAllText(lost.Path, "new");
+        File.SetCreationTimeUtc(lost.Path, DateTime.UtcNow.AddMinutes(1)); // Windows gives a file made within 15 seconds the age of the old one
+        File.Move(back.BinPath!, back.Path);
+        File.Delete(RecycleBin.InfoFile(back.BinPath!)!);
+        // Of a group of files, one is put back, and later the rest is emptied.
+        var group = store.Actions(r.RunId).Single(a => a.Group == "diagnostics");
+        var parts = store.Pieces(group.Id);
+        Assert.True(parts.Count > 2);
+        File.Move(parts[0].BinPath!, parts[0].Path);
+
+        Assert.Equal((parts.Count - 1, parts.Skip(1).Sum(p => p.Size)), cleaning.Waiting(t.Files));
+        Assert.Equal((ActionState.Emptied, false), (store.Action(twins[0].Id)!.State, store.Action(twins[0].Id)!.CanUndo));
+        Assert.Equal(ActionState.Undone, store.Action(twins[1].Id)!.State);
+        Assert.Equal(ActionState.Done, store.Action(group.Id)!.State);
+        Assert.Equal(freed + lost.Size, store.SoFar().Freed);
+
+        foreach (var p in parts.Skip(1)) Empty(p);
+        Assert.Equal((0, 0L), cleaning.Waiting(t.Files));
+        Assert.Equal((ActionState.Undone, $"1 put back, {parts.Count - 1} emptied from the Recycle Bin"), (store.Action(group.Id)!.State, store.Action(group.Id)!.Note));
+        Assert.Equal(freed + lost.Size + parts.Skip(1).Sum(p => p.Size), store.SoFar().Freed);
+        Assert.Equal(2, store.Undos(DateTime.UnixEpoch).Count); // putting back counts, whoever does it
+        File.Delete(RecycleBin.InfoFile(parts[0].BinPath!)!);
+    }
+
     [Fact]
     public void A_cache_the_model_found_goes_to_the_bin_file_by_file_and_comes_back()
     {

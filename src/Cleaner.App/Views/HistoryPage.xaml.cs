@@ -15,7 +15,11 @@ public sealed partial class HistoryPage : UserControl, IShown
     private async Task Load()
     {
         var s = Shell.Session;
-        var (rows, waiting, past) = await Task.Run(() => (s.Store.Runs().Select(r => new RunRow(r, s.Store.Actions(r.Id))).ToList(), s.Waiting(), s.Store.SoFar()));
+        var (rows, waiting, past) = await Task.Run(() =>
+        {
+            var w = s.Waiting(); // first, because it notices what was emptied or put back in File Explorer
+            return (s.Store.Runs().Select(r => new RunRow(r, s.Store.Actions(r.Id))).ToList(), w, s.Store.SoFar());
+        });
         var open = _run;
         List.ItemsSource = rows;
         Nothing.Visibility = Shell.Show(rows.Count == 0);

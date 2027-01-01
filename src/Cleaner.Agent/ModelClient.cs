@@ -113,6 +113,8 @@ public sealed partial class ModelClient : IModel, IDisposable
                 }
                 return (r.StatusCode, text);
             }
+            // The server hung up in the middle. In a check of an hour that happens, and asking again is all it takes.
+            catch (HttpRequestException x) when (attempt < 2 && x.HttpRequestError == HttpRequestError.ResponseEnded) { await Task.Delay(Pause, stop).ConfigureAwait(false); }
             catch (HttpRequestException x) { throw new ModelException(Unreachable(x)); }
             catch (OperationCanceledException) when (!stop.IsCancellationRequested) { throw new ModelException("The model did not answer within 5 minutes."); }
         }
@@ -216,8 +218,8 @@ public sealed partial class ModelClient : IModel, IDisposable
             if (root.ValueKind != JsonValueKind.Object) return Bad("The reply was not understood.");
             if (root.TryGetProperty("usage", out var u) && u.ValueKind == JsonValueKind.Object)
             {
-                if (u.TryGetProperty("prompt_tokens", out var p) && p.TryGetInt32(out var pn) && pn > 0) tokensIn = pn;
-                if (u.TryGetProperty("completion_tokens", out var c) && c.TryGetInt32(out var cn) && cn >= 0) tokensOut = cn;
+                if (u.TryGetProperty("prompt_tokens", out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out var pn) && pn > 0) tokensIn = pn;
+                if (u.TryGetProperty("completion_tokens", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out var cn) && cn >= 0) tokensOut = cn;
             }
             if (!root.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0
                 || !choices[0].TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object) return Bad("The reply was empty.");

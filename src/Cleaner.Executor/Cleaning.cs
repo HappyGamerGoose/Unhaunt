@@ -388,7 +388,12 @@ public sealed class Cleaning(Store store, IHands hands, ChangeGuard guard, Func<
             return Finish(line, id, done.Count, look.Pieces.Count, did.Results.FirstOrDefault(r => !r.Done)?.Why, done.Sum(x => look.Pieces[x.i].Size), toBin);
         }
         // No answer about the pieces: Recover looks at the disk and says what is true.
-        if (look.Pieces.Count > 0) { Label(store.Action(id)!, did.Why ?? "The administrator helper went away"); return new(line, store.Action(id)!.State, did.Why, 0, toBin, id); }
+        if (look.Pieces.Count > 0)
+        {
+            Label(store.Action(id)!, did.Why ?? "The administrator helper went away");
+            var now = store.Action(id)!;
+            return new(line, now.State, now.Note, now.State == ActionState.Done ? now.Size : 0, toBin, id);
+        }
         var state = did.Results.Count == 1 ? ToState(did.Results[0]) : ActionState.Failed;
         var size = state == ActionState.Done && item.Kind == ItemKind.WindowsJob ? item.Size : 0;
         var note = did.Why ?? (state == ActionState.Done ? item.Repair?.Explain : null);
@@ -483,7 +488,7 @@ public sealed class Cleaning(Store store, IHands hands, ChangeGuard guard, Func<
             if (r.Why is not null) notes.Add($"{name} is back, but it changed while it was in the Recycle Bin");
             store.SetPieces([p with { State = ActionState.Undone, Path = r.Place!, BinPath = null, Note = r.Why }]);
         }
-        if (store.Pieces(a.Id).All(p => p.State != ActionState.Done)) store.SetState(a.Id, store.Pieces(a.Id).Any(p => p.State == ActionState.Undone) ? ActionState.Undone : ActionState.Emptied, notes.Count > 0 ? string.Join(". ", notes.Take(3)) : "Put back");
+        Settle(a.Id, notes.Count > 0 ? string.Join(". ", notes.Take(3)) : null);
         return new UndoReport(restored, beside, notes);
     }
 
@@ -599,9 +604,41 @@ public sealed class Cleaning(Store store, IHands hands, ChangeGuard guard, Func<
 
     // ---- The bin ------------------------------------------------------------------------------------------------
 
+    /// <summary>Once nothing of it is in the bin any more, the whole action is over.</summary>
+    private void Settle(long action, string? note = null)
+    {
+        var all = store.Pieces(action);
+        if (all.Any(p => p.State == ActionState.Done)) return;
+        int back = all.Count(p => p.State == ActionState.Undone), gone = all.Count(p => p.State == ActionState.Emptied);
+        store.SetState(action, back > 0 ? ActionState.Undone : ActionState.Emptied, note ?? (back == 0 ? "Emptied from the Recycle Bin" : gone == 0 ? "Put back" : $"{back:N0} put back, {gone:N0} emptied from the Recycle Bin"));
+    }
+
+    /// <summary>
+    /// The owner may empty the bin or put things back in File Explorer. Then there is nothing left to undo here, and what was
+    /// emptied counts as freed. Something put back keeps the day it was made. What an app made anew at the same place is younger.
+    /// </summary>
+    private void Notice(IFiles files)
+    {
+        foreach (var group in store.InBin().GroupBy(x => x.Action))
+        {
+            var gone = group.Select(x => x.Piece).Where(p => files.Exists(p.BinPath!) == Presence.Missing).ToList();
+            if (gone.Count == 0 || store.Action(group.Key) is not { } a) continue;
+            bool Back(Piece p) => files.Stat(p.Path) is { } now && now.IsFolder == p.IsFolder && now.CreatedUtc < a.Changed;
+            // An undo by the helper may have been cut short before the access rights were back. Undo finishes that.
+            if (UndoInfo.From(a.Undo)?.Receipt is not null) gone.RemoveAll(Back);
+            var now = gone.Select(p => p with { State = Back(p) ? ActionState.Undone : ActionState.Emptied, BinPath = null }).ToList();
+            if (now.Count == 0) continue;
+            store.SetPieces(now);
+            if (now.Any(p => p.State == ActionState.Undone)) store.NoteUndo(a.RuleId ?? a.Group);
+            Settle(a.Id);
+        }
+    }
+
     /// <summary>How much of the bin is this app's own.</summary>
     public (int Items, long Bytes) Waiting(IFiles files)
     {
+        // While a clean or an undo is under way, its notes are not finished. The next look catches up.
+        if (_one.TryEnter()) try { Notice(files); } finally { _one.Exit(); }
         var there = store.InBin().Where(x => files.Exists(x.Piece.BinPath!) == Presence.Found).ToList();
         return (there.Count, there.Sum(x => x.Piece.Size));
     }
@@ -614,6 +651,7 @@ public sealed class Cleaning(Store store, IHands hands, ChangeGuard guard, Func<
             int items = 0;
             long bytes = 0;
             var notes = new List<string>();
+            Notice(files);
             try
             {
                 foreach (var group in store.InBin().GroupBy(x => x.Action))
@@ -625,7 +663,7 @@ public sealed class Cleaning(Store store, IHands hands, ChangeGuard guard, Func<
                     foreach (var (_, p) in group)
                     {
                         if (stop.IsCancellationRequested) return (items, bytes, notes);
-                        if (files.Exists(p.BinPath!) == Presence.Missing) { store.SetPieces([p with { State = ActionState.Emptied, BinPath = null }]); continue; }
+                        if (files.Exists(p.BinPath!) == Presence.Missing) continue;
                         HandResult r;
                         try { r = hands.Purge(p.BinPath!, p.Path); }
                         catch (Exception x) when (IsExpected(x)) { r = HandResult.Fail(x.Message); }
@@ -643,7 +681,7 @@ public sealed class Cleaning(Store store, IHands hands, ChangeGuard guard, Func<
                         refused.RemoveAll(x => x.Why is null);
                     }
                     notes.AddRange(refused.Select(x => $"{WinPath.Name(x.Piece.Path)}: {x.Why}"));
-                    if (store.Pieces(group.Key).All(p => p.State != ActionState.Done)) store.SetState(group.Key, ActionState.Emptied, "Emptied from the Recycle Bin");
+                    Settle(group.Key);
                 }
             }
             finally { SendHelperHome(); }

@@ -394,6 +394,34 @@ public class AgentTests(ITestOutputHelper output)
     [InlineData("", null)]
     public void Only_https_or_this_pc(string typed, string? chat) => Assert.Equal(chat, ModelAddress.Parse(typed).Address?.Chat.ToString());
 
+    private sealed class Wire(params Func<HttpResponseMessage>[] answers) : HttpMessageHandler
+    {
+        public int Asked { get; private set; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken stop) => Task.FromResult(answers[Math.Min(Asked++, answers.Length - 1)]());
+    }
+
+    private static HttpResponseMessage HungUp() => throw new HttpRequestException(HttpRequestError.ResponseEnded);
+
+    /// <summary>A check can take an hour. One dropped connection or an odd count of tokens must not end it.</summary>
+    [Fact]
+    public async Task A_dropped_connection_and_a_missing_count_are_lived_with()
+    {
+        static HttpResponseMessage Good() => new(HttpStatusCode.OK) { Content = new StringContent("""{"usage":{"prompt_tokens":null,"completion_tokens":"many"},"choices":[{"message":{"tool_calls":[{"function":{"name":"list_cases","arguments":"{}"}}]}}]}""") };
+        var request = new ModelRequest { System = "s", Tools = Tools.All, Lines = "", Steps = [], Status = "Call one tool." };
+        ModelClient On(Wire w) => new(ModelAddress.Parse("http://localhost:1/v1").Address!, "made-up", null, w) { Pause = TimeSpan.FromMilliseconds(5) };
+
+        var wire = new Wire(HungUp, Good);
+        using (var client = On(wire))
+        {
+            var reply = await client.Ask(request, default);
+            Assert.Equal(("list_cases", null), (reply.Tool, reply.Problem));
+            Assert.Equal(2, wire.Asked);
+        }
+        var dead = new Wire(HungUp);
+        using (var client = On(dead)) await Assert.ThrowsAsync<ModelException>(() => client.Ask(request, default));
+        Assert.Equal(3, dead.Asked);
+    }
+
     private static ModelClient Client(FakeServer s, string? key = "sk-made-up-key-123") => new(ModelAddress.Parse(s.Address).Address!, "made-up", key) { Pause = TimeSpan.FromMilliseconds(20) };
 
     [Theory, InlineData(ServerKind.Tools), InlineData(ServerKind.RefusesTools), InlineData(ServerKind.IgnoresTools)]

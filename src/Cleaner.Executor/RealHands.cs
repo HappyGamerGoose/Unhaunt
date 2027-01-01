@@ -115,11 +115,12 @@ public sealed unsafe partial class RealHands(ChangeGuard guard, RealFiles files)
         if (queue.Count == 0) return results;
 
         foreach (var i in queue) BetweenCheckAndChange?.Invoke(seen[i].Path);
-        var moved = Shell(queue.Select(i => seen[i].Path).ToList(), stop);
+        var moved = UntilAnswered([.. queue.Select(i => seen[i].Path)], paths => Shell(paths, stop), stop);
         foreach (var i in queue)
         {
             var s = seen[i];
             if (!moved.TryGetValue(s.Path, out var answer)) { results[i] = HandResult.Skip("Windows did not get to it"); continue; }
+            if (ReferenceEquals(answer, NoPlace)) answer = WithoutPlace(s);
             if (!answer.Done) { results[i] = answer; continue; }
             // The bin must hold the very thing the scan saw. If somebody swapped it in the last instant, it goes straight back.
             if (s.FileId is not null && files.Stat(answer.Place!) is { FileId: { } id } && id != s.FileId)
@@ -131,6 +132,30 @@ public sealed unsafe partial class RealHands(ChangeGuard guard, RealFiles files)
             results[i] = answer;
         }
         return results;
+    }
+
+    /// <summary>Windows said yes, but not where in the bin it is now.</summary>
+    private static readonly HandResult NoPlace = HandResult.Fail("Windows removed it without the Recycle Bin");
+
+    /// <summary>Windows also says yes when it left something alone. So the disk is asked what became of it.</summary>
+    internal HandResult WithoutPlace(FileEntry seen)
+    {
+        if (files.Stat(seen.Path) is { } now && (seen.FileId is null || now.FileId == seen.FileId)) return HandResult.Skip("Windows left it where it is. A program may be using it");
+        return FindInBin(seen.Path, DateTime.UtcNow.AddMinutes(-10)) is { } place ? HandResult.Ok(place) : NoPlace;
+    }
+
+    /// <summary>One item that does not fit in the bin ends the whole operation. The others are no worse for it, so they get another.</summary>
+    internal static Dictionary<string, HandResult> UntilAnswered(IReadOnlyList<string> paths, Func<IReadOnlyList<string>, Dictionary<string, HandResult>> shell, CancellationToken stop)
+    {
+        var all = shell(paths);
+        while (!stop.IsCancellationRequested)
+        {
+            var left = paths.Where(p => !all.ContainsKey(p)).ToList();
+            if (left.Count == 0 || left.Count == paths.Count) break;
+            paths = left;
+            foreach (var (path, answer) in shell(left)) all.TryAdd(path, answer);
+        }
+        return all;
     }
 
     private static Dictionary<string, HandResult> Shell(IReadOnlyList<string> paths, CancellationToken stop)
@@ -209,7 +234,7 @@ public sealed unsafe partial class RealHands(ChangeGuard guard, RealFiles files)
                     unchecked((int)0x80070005) => "Windows did not allow it",
                     _ => $"Windows answered {result.Value:x}",
                 })
-                : place is null ? HandResult.Fail("Windows removed it without the Recycle Bin") : HandResult.Ok(place);
+                : place is null ? NoPlace : HandResult.Ok(place);
         }
 
         public void StartOperations() { }
